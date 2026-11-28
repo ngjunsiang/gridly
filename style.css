@@ -72,6 +72,13 @@ body {
 }
 #import-export import-data > div {
   display: inline-block;
+  position: relative;
+}
+#import-export import-data input[type="file"] {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
 }
 #import-export label {
   display: inline-block;

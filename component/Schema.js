@@ -33,8 +33,8 @@ class Schema extends HTMLElement {
       row.className = "schema-row";
       row.dataset.label = attribute;  // old label, read by the rename handler
       row.innerHTML = `
-        <input is="editable-text" class="attr-name" />
-        <button type="button" class="remove-attribute" title="Remove attribute">−</button>
+        <input is="editable-text" class="attr-name" title="Rename attribute" />
+        <button type="button" class="remove-attribute edit-mode" title="Remove attribute">−</button>
       `;
       const input = row.querySelector("input.attr-name");
       input.value = attribute;
