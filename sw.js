@@ -1,7 +1,7 @@
 /* gridly service worker — app shell precache + runtime caching.
  * Bump VERSION (or change SHELL contents) to invalidate caches. */
 
-const VERSION = "gridly-v9";
+const VERSION = "gridly-v10";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -29,7 +29,12 @@ const SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL))
+    caches.open(SHELL_CACHE).then(cache =>
+      // cache:"reload" bypasses the browser HTTP cache: without it an
+      // install that runs inside a max-age window precaches STALE
+      // files (observed on GitHub Pages' 10-minute policy)
+      cache.addAll(SHELL.map(url => new Request(url, { cache: "reload" })))
+    )
   );
   self.skipWaiting();
 });
