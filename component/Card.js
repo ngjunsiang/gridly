@@ -9,12 +9,15 @@ class Card extends HTMLElement {
   constructor(id) {
     super();
     this.innerHTML = `
-    <input is="editable-text" class="card-name" title="Rename card" />
+    <input is="editable-text" class="card-name" title="Rename card (Edit mode)" />
     <button type="button" class="remove-card edit-mode" title="Remove this card">−</button>
-    <details is="field-list"></details>
+    <details is="field-list" open></details>
     `;
     this.id = id;
     this.classList.add("card", "green");
+    // Fields visibility is controlled by the toolbar master toggle,
+    // not per-card details
+    this.fieldList.open = true;
     this.draggable = true;  // HTML5 drag & drop
     this.onclick = (event) => {
       const board = this.closest("board-app");

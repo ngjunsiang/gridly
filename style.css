@@ -123,6 +123,19 @@ board-app[data-mode="scheduling"] .mode-label[data-mode="scheduling"] {
   font-weight: 600;
 }
 
+/* fields master toggle */
+.fields-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.fields-toggle:hover { color: var(--ink); }
+.fields-toggle input { accent-color: var(--accent); margin: 0; }
+
 /* io buttons */
 #import-export {
   display: flex;
@@ -224,18 +237,36 @@ board-help p { margin: 2px 0; }
 .card input.card-name:hover { border-color: var(--line); background: var(--panel); }
 .card input.card-name:focus { border-color: var(--accent); background: var(--panel); }
 
-/* Fields disclosure on each card */
-.card summary {
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--muted);
-  list-style: none;
-  user-select: none;
+/* Fields: master-toggled, compact one-line rows */
+.card details[is="field-list"] { display: none; }
+board-app.show-fields .card details[is="field-list"] {
+  display: block;
+  border-top: 1px dashed var(--line);
+  margin-top: 6px;
+  padding-top: 6px;
 }
-.card summary::-webkit-details-marker { display: none; }
-.card summary::before { content: "▸ "; }
-.card details[open] summary::before { content: "▾ "; }
-.card summary:hover { color: var(--ink); }
+board-card summary { display: none; }
+board-card editable-field {
+  display: grid;
+  grid-template-columns: minmax(52px, auto) 1fr;
+  gap: 2px 8px;
+  align-items: center;
+}
+board-card editable-field label {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
+}
+board-card editable-field input {
+  width: 100%;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-color: transparent;
+  background: #f3f4f6;
+}
+board-card editable-field input:hover { border-color: var(--line); background: var(--panel); }
+board-card editable-field input:focus { border-color: var(--accent); background: var(--panel); }
 
 /* ---------- grid ---------- */
 #grid-frame { overflow-x: auto; }
@@ -298,7 +329,6 @@ button.add-row:hover, button.add-column:hover { color: var(--ok); border-color: 
   outline-offset: -2px;
   transition: background .12s ease;
 }
-.drop.cell:not(.block):hover { background: var(--accent-soft); }
 .cell.drag-over-valid { background: var(--ok-soft) !important; outline: 2px dashed var(--ok); }
 .cell.drag-over-invalid { background: var(--danger-soft) !important; outline: 2px dashed var(--danger); }
 .cell.block {
@@ -358,6 +388,15 @@ board-card editable-field label {
   margin: 4px 0 2px;
 }
 board-card editable-field input { width: 100%; font-size: 12px; }
+
+/* labels are read-only outside Edit mode */
+input[readonly] { cursor: default; }
+input.head-name[readonly]:hover,
+.card input.card-name[readonly]:hover,
+board-schema input.attr-name[readonly]:hover {
+  border-color: transparent;
+  background: transparent;
+}
 
 /* ---------- misc ---------- */
 .hidden { display: none; }
