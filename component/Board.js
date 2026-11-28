@@ -58,6 +58,13 @@ class Board extends HTMLElement {
       this.querySelector("button.add-column"), "onclick",
       this.querySelector(".grid-actions"), Click.columnAdd,
     );
+    // Master Fields view toggle (persisted view preference)
+    const fieldsToggle = this.querySelector("#fields-toggle");
+    fieldsToggle.addEventListener("change", () => this.toggleFields(fieldsToggle.checked));
+    let showFields = false;
+    try { showFields = localStorage.getItem("gridly:showFields") === "1"; } catch (error) { /* default off */ }
+    fieldsToggle.checked = showFields;
+    this.toggleFields(showFields);
     // Clicks that hit nothing else deselect / no-op via Click.bg
     replaceEvent(this.querySelector("#workspace"), "onclick", this, Click.bg);
     // Tell listeners (e.g. the FSM help sync) the board was rebuilt
@@ -67,7 +74,17 @@ class Board extends HTMLElement {
   setMode(mode) {
     if (!["scheduling", "edit"].includes(mode)) { return; }
     this.dataset.mode = mode;
+    // Labels are structure: editable only in Edit mode
+    this.querySelectorAll("input.head-name, input.card-name, input.attr-name")
+      .forEach(input => { input.readOnly = (mode !== "edit"); });
     this.dispatchEvent(Update.mode);
+  }
+  toggleFields(on) {
+    // Master view toggle: show/hide every card's attribute fields
+    this.classList.toggle("show-fields", on);
+    try {
+      localStorage.setItem("gridly:showFields", on ? "1" : "0");
+    } catch (error) { /* private mode: view pref just won't persist */ }
   }
   get attributes() { return this.__attributes ?? []; }
   set attributes(list) {
@@ -77,7 +94,8 @@ class Board extends HTMLElement {
   set activeCard(card) {
     let style = this.querySelector("style");
     if (card) {
-      style.innerHTML = ".drop.cell:not(.block):hover {outline: 2px solid #2196f3; outline-offset: -2px;}";
+      // Hover feedback only means something when a card is selected
+      style.innerHTML = ".drop.cell:not(.block):hover {outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft);}";
     } else {
       style.innerHTML = "";
     }
@@ -106,6 +124,9 @@ class Board extends HTMLElement {
         <button type="button" class="mode-label" data-mode="scheduling"
           title="Place cards on the grid (drag & drop, or click card then cell)">Placement</button>
       </nav>
+      <label class="fields-toggle" title="Show card attribute fields on all cards">
+        <input type="checkbox" id="fields-toggle" /> Fields
+      </label>
       <board-data></board-data>
     </header>
     <div id="workspace">
