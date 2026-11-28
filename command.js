@@ -196,6 +196,10 @@ const importBoardJSON = (context, json) => {
       cmd.AddConstraint(cardId, rowId, colId);
     }
   });
+
+  // All label inputs were created after the last setMode call, so
+  // their readOnly state is stale — re-apply the current mode.
+  board.setMode(board.dataset.mode ?? "scheduling");
 };
 
 /**
@@ -300,6 +304,7 @@ const initCommand = (context) => {
     },
 
     RenameCard: function(card) {
+      if (context.dataset.mode !== "edit") { return; }  // labels are structure
       const input = card.querySelector("input.card-name");
       const newId = input.value.trim();
       if (!newId || newId === card.id) {
@@ -327,6 +332,7 @@ const initCommand = (context) => {
     },
 
     RenameRow: function(header) {
+      if (context.dataset.mode !== "edit") { return; }  // labels are structure
       const input = header.querySelector("input.head-name");
       const newId = input.value.trim();
       if (!newId || newId === header.id) {
@@ -367,6 +373,7 @@ const initCommand = (context) => {
     },
 
     RenameColumn: function(header) {
+      if (context.dataset.mode !== "edit") { return; }  // labels are structure
       const input = header.querySelector("input.head-name");
       const newId = input.value.trim();
       if (!newId || newId === header.id) {
@@ -416,6 +423,7 @@ const initCommand = (context) => {
     },
 
     RenameAttribute: function(oldLabel, newLabel) {
+      if (context.dataset.mode !== "edit") { return; }  // labels are structure
       newLabel = newLabel.trim();
       if (!newLabel || newLabel === oldLabel) { return; }
       if (context.attributes.includes(newLabel)) {
