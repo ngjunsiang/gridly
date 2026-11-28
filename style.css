@@ -15,6 +15,8 @@
   --danger-soft: #fee2e2;
   --ok: #16a34a;
   --ok-soft: #dcfce7;
+  --replace: #ea580c;
+  --replace-soft: #ffedd5;
   --radius: 8px;
   --radius-sm: 5px;
 }
@@ -356,6 +358,7 @@ button.add-row:hover, button.add-column:hover { color: var(--ok); border-color: 
 
 /* cells */
 .cell {
+  position: relative;
   background: #fcfcfd;
   outline: 2px solid transparent;
   outline-offset: -2px;
