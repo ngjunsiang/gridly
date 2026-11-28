@@ -13,9 +13,9 @@ class Schema extends HTMLElement {
     super();
     this.classList.add("schema");
     this.innerHTML = `
-      <h3>Attributes</h3>
+      <h3 title="Every card gets a field for each attribute">Attributes</h3>
       <div class="schema-list"></div>
-      <button type="button" class="add-attribute edit-mode">+</button>
+      <button type="button" class="add-attribute edit-mode" title="Add an attribute">+ Attribute</button>
     `;
     replaceEvent(
       this.querySelector("button.add-attribute"), "onclick",

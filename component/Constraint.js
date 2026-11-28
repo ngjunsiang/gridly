@@ -54,7 +54,7 @@ class Constraint extends HTMLElement {
   constructor() {
     super();
     this.innerHTML = `
-    <h3>Active constraints</h3>
+    <h3 title="Cells blocked per card — red on the grid when that card is selected">Blocked cells</h3>
     <dl></dl>
     `;
   }

@@ -1,170 +1,288 @@
-body{
-	font-family: arial;
-	margin: 0px;
+/* gridly — visual language */
+:root {
+  --blue: #2196f3;
+  --blue-dark: #1976d2;
+  --green: #499b33;
+  --red: #e53935;
+  --red-light: #fdecea;
+  --ink: #2b2b2b;
+  --ink-soft: #666;
+  --line: #d9d9d9;
+  --bg: #f7f8fa;
+  --card-bg: #ffffff;
+  --radius: 8px;
 }
 
-board-help div {
-  min-height: 100px;
+* { box-sizing: border-box; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
 }
 
-board-help p {
-  margin: 4px 0;
-  color: #555;
-  font-size: 10pt;
-}
-
-/* container for the dock */
-board-dock {
-  width: 180px;
-  float: left;
-  margin-right: 20px;
-}
-
-board-dock #dock-scroll {
-  overflow: auto;
-  height: 640px;
-}
-
-board-dock #dock-footer {
+/* ---------- toolbar ---------- */
+#toolbar {
   display: flex;
-  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
-/* container for the main table */
-#grid-frame {
-  width: auto;
-  overflow-x: auto;
+#app-title {
+  font-weight: 700;
+  font-size: 16pt;
+  color: var(--blue-dark);
 }
 
-/* drag objects (cards) */
-.card {
-  display: block;
-  cursor: grab;
-  margin: auto;
-  z-index: 10;
-  background-color: white;
-  text-align: center;
-  font-size: 10pt;
-  opacity: 0.9;
-  width: 150px;
-  min-height: 50px;
-  padding: 2px 0;
+.segmented {
+  display: inline-flex;
+  background: #eceff1;
+  border-radius: 999px;
+  padding: 3px;
 }
-.card.select{
-  background-color: purple;
-  color: white;
+.mode-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 10.5pt;
+  cursor: pointer;
+  color: var(--ink-soft);
 }
-
-/* tables */
-div#drag-outside table {
-	background-color: #fff;
-	border-collapse: collapse;
+.mode-btn.active {
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
 }
 
-div#drag-outside th.column-head {
-  min-width: 110px;
-}
-
-/* blank cells (upper left corner) */
-div#drag-outside .blank {
-  min-width: 50px;
-	background-color: white;
-}
-
-/* table cells */
-div#drag-outside td, div#drag-outside th {
-	border-style: solid;
-	border-width: 1px;
-	border-color: white;
-	height: 32px;
-	text-align: center;
-	font-size: 10pt;
-	padding: 2px;
-}
-
-/* green cards */
-.green {
-	border: 2px solid #499B33;
-}
-
-/* dark cells (first column and table header) */
-.dark{
-	color: #444;
-	background-color: #e0e0e0;
-}
-
-/* row/column header name inputs */
-th.head-name-input input.head-name {
-  width: 90%;
-}
-input.head-name {
-  width: 90%;
-  font-size: 9pt;
-  text-align: center;
-}
-
-.cell {
-	background-color: #eee;
-  transition: all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
-}
-
-.cell.block {
-  background-color: red;
-}
-
-.hidden {
-  display: none;
-}
-
-/* Placed cards keep pointer events so they can be selected;
-   Card.js falls clicks through to the cell when a different
-   card is selected (swap flow). */
-
-/* import/export bar */
 #import-export {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px;
-  background-color: #f4f4f4;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: wrap;
 }
 #import-export import-data > div {
   display: inline-block;
 }
 #import-export label {
   display: inline-block;
-  background-color: #2196f3;
-  color: white;
-  padding: 6px 10px;
-  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  border-radius: 6px;
   cursor: pointer;
-  font-size: 10pt;
+  font-size: 9.5pt;
 }
+#import-export label:hover { border-color: var(--blue); color: var(--blue-dark); }
 #import-export button {
-  padding: 6px 10px;
-  font-size: 10pt;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: white;
+  padding: 6px 12px;
+  font-size: 9.5pt;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
   cursor: pointer;
 }
-#import-export button:hover {
-  background-color: #e8e8e8;
+#import-export button:hover { border-color: var(--blue); color: var(--blue-dark); }
+
+/* ---------- contextual help bar ---------- */
+board-help {
+  display: block;
+  padding: 8px 16px;
+  background: #e3f2fd;
+  border-bottom: 1px solid #bbdefb;
+  color: #0d47a1;
+  font-size: 9.5pt;
+}
+board-help p { margin: 2px 0; }
+
+/* ---------- workspace layout ---------- */
+#workspace {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  gap: 16px;
+  padding: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  #workspace { grid-template-columns: 180px minmax(0, 1fr); }
+  #side-panel { grid-column: 1 / -1; }
 }
 
-/* attribute schema panel */
-board-schema {
-  display: block;
-  clear: both;
-  margin-top: 16px;
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  width: fit-content;
-  min-width: 320px;
+#dock-column board-dock {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px;
 }
-board-schema h3 {
-  margin: 4px 0 8px 0;
+#dock-scroll {
+  overflow-y: auto;
+  max-height: 60vh;
+  min-height: 60px;
+}
+#dock-scroll:empty::after {
+  content: "No cards yet. Add one with “+ Card”.";
+  display: block;
+  color: var(--ink-soft);
+  font-size: 9pt;
+  padding: 8px 4px;
+}
+#dock-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+}
+#dock-footer .center button {
+  padding: 5px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 9.5pt;
+  color: var(--ink-soft);
+}
+#dock-footer .center button:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* ---------- cards ---------- */
+.card {
+  display: block;
+  cursor: grab;
+  margin: 4px 0;
+  z-index: 10;
+  background: var(--card-bg);
+  border: 1.5px solid var(--green);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08);
+  text-align: center;
+  font-size: 10pt;
+  padding: 6px 8px;
+}
+.card:hover { box-shadow: 0 2px 6px rgba(0,0,0,.16); }
+.card:active { cursor: grabbing; }
+.card.dragging { opacity: .45; }
+.card.select {
+  border-color: var(--blue);
+  background: #e3f2fd;
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.card input.card-name {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  text-align: center;
+  font-size: 10pt;
+}
+.card input.card-name:hover { border-color: var(--line); }
+.card input.card-name:focus { border-color: var(--blue); background: #fff; }
+
+/* ---------- grid ---------- */
+#grid-frame { overflow-x: auto; }
+
+div#workspace table {
+  background: #fff;
+  border-collapse: collapse;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+div#workspace td, div#workspace th {
+  border: 1px solid #eee;
+  padding: 2px;
+  font-size: 10pt;
+  height: 40px;
+  text-align: center;
+}
+
+div#workspace th.column-head { min-width: 110px; }
+
+/* blank corner cell */
+div#workspace .corner { min-width: 130px; background: #fff; border: none; }
+
+/* header name inputs: quiet until hover/focus */
+input.head-name {
+  width: 90%;
+  font-size: 9.5pt;
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+}
+input.head-name:hover { border-color: var(--line); background: #fff; }
+input.head-name:focus { border-color: var(--blue); background: #fff; }
+
+th button, td button, board-schema button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink-soft);
+  font-size: 9pt;
+  padding: 2px 8px;
+}
+th button:hover, td button:hover { border-color: var(--red); color: var(--red); }
+button.add-row, button.add-column { color: var(--ink-soft); }
+button.add-row:hover, button.add-column:hover { border-color: var(--green); color: var(--green); }
+
+/* cells */
+.cell {
+  background: #fafbfc;
+  transition: background .15s ease, outline-color .15s ease;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.drop.cell:not(.block):hover { background: #f0f7ff; }
+
+.cell.drag-over-valid {
+  background: #e8f5e9 !important;
+  outline: 2px dashed var(--green);
+}
+.cell.drag-over-invalid {
+  background: var(--red-light) !important;
+  outline: 2px dashed var(--red);
+}
+
+/* blocked cells: unmistakable hatched red */
+.cell.block {
+  background:
+    repeating-linear-gradient(45deg,
+      #fdecea, #fdecea 4px,
+      #f6c9c5 4px, #f6c9c5 8px);
+}
+.cell.block::after { content: ""; }
+
+/* ---------- side panel ---------- */
+#side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+board-schema, board-constraints {
+  display: block;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+board-schema h3, board-constraints h3 {
+  margin: 0 0 8px 0;
+  font-size: 11pt;
 }
 board-schema .schema-row {
   display: flex;
@@ -173,40 +291,38 @@ board-schema .schema-row {
   margin: 4px 0;
 }
 board-schema input.attr-name {
-  width: 200px;
-}
-board-schema button.add-attribute {
-  margin-top: 4px;
-}
-
-/* constraints panel */
-board-constraints {
-  display: block;
-  clear: both;
-  margin-top: 16px;
-  padding: 8px 12px;
-  border: 1px solid #ddd;
+  flex: 1;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  width: fit-content;
-  min-width: 320px;
+  font-size: 9.5pt;
 }
-board-constraints h3 {
-  margin: 4px 0 8px 0;
-}
-board-constraints .rule-card-name {
-  font-weight: bold;
-}
-board-constraints dd {
-  margin: 0 0 0 16px;
+board-schema .schema-list:empty::after {
+  content: "No attributes yet — every card gets a field for each one.";
+  display: block;
+  color: var(--ink-soft);
   font-size: 9pt;
-  color: #a33;
+}
+board-constraints .rule-card-name { font-weight: 600; }
+board-constraints dd {
+  margin: 0 0 0 14px;
+  font-size: 9pt;
+  color: var(--red);
+}
+board-constraints dl:empty::after {
+  content: "No blocked cells. Select a card and right-click cells to block them.";
+  display: block;
+  color: var(--ink-soft);
+  font-size: 9pt;
 }
 
-/* generic small buttons in the board */
-.board button, table button, board-schema button, board-dock button {
-  cursor: pointer;
-}
+/* ---------- misc ---------- */
+.hidden { display: none; }
 
-.edit-mode button, button.edit-mode {
-  min-width: 24px;
+/* In scheduling mode, structural edit controls are hidden;
+   board[data-mode] drives visibility instead of the FSM. */
+board-app[data-mode="scheduling"] .edit-mode { display: none !important; }
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
 }

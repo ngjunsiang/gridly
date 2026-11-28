@@ -121,7 +121,6 @@ function State(stateName) {
     nextState.receive(context);
   };
   this.receive = (context) => {
-    // console.log(`[StateMachine] Entering ${this.name}`);
     this.context = context;
     context.__state = this;  // current state, for reset sync
     try {
@@ -135,17 +134,25 @@ function State(stateName) {
   };
   this.afterReceive = () => {
     const component = initComponent(this.context);
-    component.Help().update(helpContents[this.name]);
+    const help = component.Help();
+    if (help) { help.update(currentHelpContents(this.context, this.name)); }
   }
 };
 
 // STATES
-const IdleMode = new State("IdleMode");
-const EditMode = new State("EditMode");
-const IdleModeCardSelected = new State("IdleModeCardSelected");
-const EditModeCardSelected = new State("EditModeCardSelected");
+// Scheduling is always available; "edit board" only toggles which
+// structural controls are visible (CSS via board[data-mode]).
+const Idle = new State("Idle");
+const CardSelected = new State("CardSelected");
 
-const INITSTATE = EditMode;
+const INITSTATE = Idle;
+
+const currentMode = (context) => context.dataset?.mode ?? "scheduling";
+
+const currentHelpContents = (context, stateName) => {
+  const help = helpContents[currentMode(context)];
+  return help ? (help[stateName] ?? help.Idle) : [""];
+};
 
 export const initStateMachine = (context) => {
   // HELPERS
@@ -155,28 +162,104 @@ export const initStateMachine = (context) => {
   const lookup = initLookup(component, context);
   const cmd = initCommand(context);
 
-  // WIRING
-
-  // Renaming cards, rows, and columns works in any mode
-  const wireRenameHandlers = (state) => {
-    state.setEventHandler(Update.label, (event) => {
-      const target = event.target;
-      if (elemIs.Card(target)) { cmd.RenameCard(target); }
-      else if (elemIs.RowHead(target)) { cmd.RenameRow(target); }
-      else if (elemIs.ColHead(target)) { cmd.RenameColumn(target); }
-      return state;
-    });
+  // Transient hint shown in the help bar (restored automatically)
+  let hintTimer = null;
+  const flashHint = (message) => {
+    const help = component.Help();
+    if (!help) { return; }
+    help.update([message]);
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      if (context.__state) {
+        help.update(currentHelpContents(context, context.__state.name));
+      }
+    }, 3000);
   };
-  [IdleMode, IdleModeCardSelected, EditMode, EditModeCardSelected]
-    .forEach(wireRenameHandlers);
 
-  // Handlers shared by both edit-mode states
-  const wireEditHandlers = (state) => {
-    state.setEventHandler(Click.rowAdd,
+  // WIRING — every handler is registered on both states; behaviour
+  // depends on whether a card is selected, not on the state name.
+  const wireHandlers = (state) => {
+
+    // --- Card selection -------------------------------------------------
+    state.setEventHandler(Click.card,
       (event) => {
-        cmd.AddRow();
+        assert(elemIs.Card, event.target);
+        if (event.target === lookup.ActiveCard()) {
+          cmd.SelectCard(null);
+          return Idle;
+        }
+        cmd.SelectCard(event.target);
+        return CardSelected;
+      },
+    );
+
+    // --- Placement (click; drag-and-drop dispatches the same event) -----
+    state.setEventHandler(Click.cell,
+      (event) => {
+        assert(elemIs.Cell, event.target);
+        const cell = event.target;
+        const activeCard = lookup.ActiveCard();
+        if (!activeCard) {
+          flashHint("Select a card first (click or drag it), then click a cell to place it.");
+          return state;
+        }
+        if (elemIs.Blocked(cell)) {
+          flashHint(`That cell is blocked for ${activeCard.id}. Right-click a cell to change its blocks.`);
+          return state;
+        }
+        if (elemIs.Occupied(cell)) {
+          cmd.EmptyCell(cell);  // swap: current occupant returns to the dock
+        }
+        cmd.MoveCard(activeCard, cell);
+        cmd.SelectCard(null);
+        return Idle;
+      },
+    );
+
+    // --- Unplace (click or drop on the dock) -----------------------------
+    state.setEventHandler(Click.dock,
+      (event) => {
+        const activeCard = lookup.ActiveCard();
+        const dock = component.Dock();
+        if (!activeCard) { return state; }
+        if (activeCard.parentDrop === dock) {
+          return state;
+        }
+        cmd.MoveCard(activeCard, dock);
+        cmd.SelectCard(null);
+        return Idle;
+      },
+    );
+
+    // --- Deselect (background click; Escape dispatches this) -------------
+    state.setEventHandler(Click.bg,
+      (event) => {
+        if (lookup.ActiveCard()) {
+          cmd.SelectCard(null);
+          return Idle;
+        }
         return state;
       },
+    );
+
+    // --- Right-click block/unblock --------------------------------------
+    state.setEventHandler(Click.block,
+      (event) => {
+        assert(elemIs.Cell, event.target);
+        const cell = event.target;
+        const activeCard = lookup.ActiveCard();
+        if (!activeCard) {
+          flashHint("Select a card first, then right-click cells to block or unblock them.");
+          return state;
+        }
+        cmd.ToggleConstraint({card: activeCard, cell: cell});
+        return state;
+      },
+    );
+
+    // --- Structure editing ------------------------------------------------
+    state.setEventHandler(Click.rowAdd,
+      (event) => { cmd.AddRow(); return state; },
     );
     state.setEventHandler(Click.rowRemove,
       (event) => {
@@ -186,10 +269,7 @@ export const initStateMachine = (context) => {
       },
     );
     state.setEventHandler(Click.columnAdd,
-      (event) => {
-        cmd.AddColumn();
-        return state;
-      },
+      (event) => { cmd.AddColumn(); return state; },
     );
     state.setEventHandler(Click.columnRemove,
       (event) => {
@@ -199,10 +279,7 @@ export const initStateMachine = (context) => {
       },
     );
     state.setEventHandler(Click.cardAdd,
-      (event) => {
-        cmd.AddCard();
-        return state;
-      },
+      (event) => { cmd.AddCard(); return state; },
     );
     state.setEventHandler(Click.cardRemove,
       (event) => {
@@ -213,14 +290,22 @@ export const initStateMachine = (context) => {
       },
     );
     state.setEventHandler(Click.attributeAdd,
-      (event) => {
-        cmd.AddAttribute();
-        return state;
-      },
+      (event) => { cmd.AddAttribute(); return state; },
     );
     state.setEventHandler(Click.attributeRemove,
       (event) => {
         cmd.RemoveAttribute(event.target.dataset.label);
+        return state;
+      },
+    );
+
+    // --- Renaming ---------------------------------------------------------
+    state.setEventHandler(Update.label,
+      (event) => {
+        const target = event.target;
+        if (elemIs.Card(target)) { cmd.RenameCard(target); }
+        else if (elemIs.RowHead(target)) { cmd.RenameRow(target); }
+        else if (elemIs.ColHead(target)) { cmd.RenameColumn(target); }
         return state;
       },
     );
@@ -231,17 +316,16 @@ export const initStateMachine = (context) => {
         return state;
       },
     );
+
+    // --- Import / export / clear ------------------------------------------
     state.setEventHandler(Click.clearBoard,
-      (event) => {
-        cmd.ClearBoard();
-        return state;
-      },
+      (event) => { cmd.ClearBoard(); return Idle; },
     );
     state.setEventHandler(Click.importJSON,
       (event) => {
         let input = event.target.querySelector("input");
         if (input.files.length === 0) {
-          alert("No JSON file uploaded");
+          flashHint("No JSON file selected — click Import and pick a file first.");
           return state;
         }
         input.files[0].text().then(text => {
@@ -252,7 +336,6 @@ export const initStateMachine = (context) => {
             alert(`Could not parse JSON file: ${error.message}`);
             return;
           }
-          console.log(`Importing data from JSON file ...`);
           importBoardJSON(context, json);
         });
         return state;
@@ -281,146 +364,26 @@ export const initStateMachine = (context) => {
       },
     );
   };
-  wireEditHandlers(EditMode);
-  wireEditHandlers(EditModeCardSelected);
+  wireHandlers(Idle);
+  wireHandlers(CardSelected);
 
-  // IDLE MODE (scheduling)
-  IdleMode.setEventHandler(Click.card,
-    (event) => {
-      assert(elemIs.Card, event.target);
-      cmd.SelectCard(event.target);
-      return IdleModeCardSelected;  // nextState
-    },
-  );
-  IdleMode.setEventHandler(Toggle.edit,
-    (event) => {
-      lookup.EditElements().forEach(effect.Unhide);
-      return EditMode;  // nextState
-    },
-  );
-
-  IdleModeCardSelected.setEventHandler(Click.card,
-    (event) => {
-      assert(elemIs.Card, event.target);
-
-      if (event.target === lookup.ActiveCard()) {
-        // Clicked card is the active card; deselect it
-        cmd.SelectCard(null);
-        return IdleMode;   // nextState
-      } else {
-        cmd.SelectCard(event.target);
-        return IdleModeCardSelected;  // nextState
-      }
-    },
-  );
-  IdleModeCardSelected.setEventHandler(Click.cell,
-    (event) => {
-      assert(elemIs.Cell, event.target);
-      let cell = event.target;
-      let activeCard = lookup.ActiveCard();
-
-      if (elemIs.Blocked(event.target)) {
-        // Do nothing
-        return IdleModeCardSelected;  // nextState
-      }
-
-      if (elemIs.Occupied(event.target)) {
-        cmd.EmptyCell(event.target);
-      }
-
-      cmd.MoveCard(activeCard, event.target);
-      cmd.SelectCard(null);
-      return IdleMode; // nextState
-    },
-  );
-  IdleModeCardSelected.setEventHandler(Click.dock,
-    (event) => {
-      let activeCard = lookup.ActiveCard();
-      let dock = component.Dock();
-
-      // If card is already in dock, ignore
-      if (activeCard.parentDrop === dock) {
-        return IdleModeCardSelected;  // nextState
-      }
-      cmd.MoveCard(activeCard, dock);
-      cmd.SelectCard(null);
-      return IdleMode;  // nextState
-    },
-  );
-  IdleModeCardSelected.setEventHandler(Click.bg,
-    (event) => {
-      // Deselect any active cards
-      cmd.SelectCard(null);
-      return IdleMode;  // nextState
-    },
-  );
-  IdleModeCardSelected.setEventHandler(Toggle.edit,
-    (event) => {
-      lookup.EditElements().forEach(effect.Unhide);
-      return EditModeCardSelected;  // nextState
-    },
-  );
-
-  // EDIT MODE
-  EditMode.setEventHandler(Toggle.edit,
-    (event) => {
-      lookup.EditElements().forEach(effect.Hide);
-      return IdleMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.card,
-    (event) => {
-      assert(elemIs.Card, event.target);
-      cmd.SelectCard(event.target);
-      return EditModeCardSelected;  // nextState
-    },
-  );
-
-  // EDIT MODE, CARD SELECTED
-  EditModeCardSelected.setEventHandler(Toggle.edit,
-    (event) => {
-      lookup.EditElements().forEach(effect.Hide);
-      return IdleModeCardSelected;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.card,
-    (event) => {
-      assert(elemIs.Card, event.target);
-      if (event.target === lookup.ActiveCard()) {
-        // Clicked card is the active card; deselect it
-        cmd.SelectCard(null);
-        return EditMode;  // nextState
-      } else {
-        cmd.SelectCard(event.target);
-        return EditModeCardSelected;  // nextState
-      }
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.cell,
-    (event) => {
-      assert(elemIs.Cell, event.target);
-      let card = lookup.ActiveCard();
-      // User should not be able to block a cell when card is in it
-      if (card.parentDrop !== event.target) {
-        cmd.ToggleConstraint({card: card, cell: event.target});
-      }
-      return EditModeCardSelected;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.bg,
-    (event) => {
-      cmd.SelectCard(null);
-      return EditMode;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.dock,
-    (event) => {
-      cmd.SelectCard(null);
-      return EditMode;  // nextState
-    },
-  );
+  // Mode switching is board state (CSS), not a FSM transition — but
+  // the help bar follows the mode.
+  context.addEventListener("update-mode", () => {
+    const help = component.Help();
+    if (help && context.__state) {
+      help.update(currentHelpContents(context, context.__state.name));
+    }
+  });
 
   initAutosave(context);
+
+  // Escape deselects the active card
+  context.ownerDocument.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && lookup.ActiveCard()) {
+      context.dispatchEvent(Click.bg);
+    }
+  });
 
   // Board resets (import / clear) rebuild the help element;
   // re-sync it with the current state's help contents.
@@ -428,7 +391,7 @@ export const initStateMachine = (context) => {
     const freshComponent = initComponent(context);
     const help = freshComponent.Help();
     if (help && context.__state) {
-      help.update(helpContents[context.__state.name]);
+      help.update(currentHelpContents(context, context.__state.name));
     }
   });
 

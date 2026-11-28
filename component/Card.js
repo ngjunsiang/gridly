@@ -9,27 +9,38 @@ class Card extends HTMLElement {
   constructor(id) {
     super();
     this.innerHTML = `
-    <input is="editable-text" class="card-name" style="width: 80px;" />
-    <button type="button" class="remove-card edit-mode">−</button>
+    <input is="editable-text" class="card-name" title="Rename card" />
+    <button type="button" class="remove-card edit-mode" title="Remove this card">−</button>
     <details is="field-list"></details>
     `;
     this.id = id;
     this.classList.add("card", "green");
-    // Click routing: a placed card normally handles its own click
-    // (select), but when a DIFFERENT card is selected, the click
-    // should fall through to the cell so it can place/swap the
-    // selected card. See state.js IdleModeCardSelected.Click.cell.
+    this.draggable = true;  // HTML5 drag & drop
     this.onclick = (event) => {
       const board = this.closest("board-app");
       const selected = board && board.activeCard;
       const parentDrop = this.parentDrop;
       const inCell = parentDrop && parentDrop.classList.contains("cell");
+      // A placed card falls clicks through to its cell when a
+      // DIFFERENT card is selected (click-to-swap on cells)
       if (selected && selected !== this && inCell) {
         return;  // let the click bubble to the cell
       }
       event.stopPropagation();
       this.dispatchEvent(Click.card);
     };
+    this.ondragstart = (event) => {
+      const board = this.closest("board-app");
+      // Dragging always targets the dragged card: select it first
+      // (so constraints highlight) unless it already is selected
+      if (board && board.activeCard !== this) {
+        this.dispatchEvent(Click.card);
+      }
+      event.dataTransfer.setData("text/plain", this.id);
+      event.dataTransfer.effectAllowed = "move";
+      this.classList.add("dragging");
+    };
+    this.ondragend = () => this.classList.remove("dragging");
     replaceEvent(
       this.querySelector("button.remove-card"), "onclick",
       this, Click.cardRemove,

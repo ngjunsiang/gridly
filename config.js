@@ -19,24 +19,31 @@ export const label = Object.freeze({  // prevent accidental modification
   'ATTRIBUTE': 'attribute',
 });
 
+/**
+ * Contextual help, keyed by [mode][state].
+ * Modes: scheduling (default) | edit (board structure).
+ */
 export const helpContents = Object.freeze({
-  IdleMode: [
-    "Scheduling mode: click a card to select it, then click a cell to place it.",
-    "Cells in red are blocked for the selected card by constraints.",
-    "Untoggle scheduling mode to edit rows, columns, cards, and attributes.",
-  ],
-  IdleModeCardSelected: [
-    "Click a cell to move the selected card there.",
-    "Red cells are blocked for this card; click the dock to unplace it.",
-    "Click another card to switch selection; click the background to deselect.",
-  ],
-  EditMode: [
-    "Edit mode: add/rename/remove rows, columns, and cards.",
-    "Define the card attributes in the Attributes panel below the grid.",
-    "Select a card, then click cells to toggle blocked (red) constraints.",
-  ],
-  EditModeCardSelected: [
-    "Click a cell to toggle a constraint (blocked = red) for the selected card.",
-    "Open a card's Fields section to edit its attribute values.",
-  ],
+  scheduling: {
+    Idle: [
+      "Drag a card from the left onto the grid — or click a card, then click a cell.",
+      "Red cells are unavailable for the selected card. Right-click a cell to block or unblock it.",
+      "Switch to \u201cEdit board\u201d to add or rename rows, columns, cards, and attributes.",
+    ],
+    CardSelected: [
+      "Click or drag the selected card onto any cell. Red cells are blocked for it.",
+      "Right-click a cell to block or unblock it for this card. Click the background or press Esc to deselect.",
+    ],
+  },
+  edit: {
+    Idle: [
+      "Rename any row, column, or card by editing its label. Use the + buttons to add rows, columns, and cards.",
+      "Add card attributes below the grid; every card gets a field for each one.",
+      "Switch to \u201cSchedule\u201d to place cards on the grid.",
+    ],
+    CardSelected: [
+      "Rename labels with the inputs. Right-click a cell to block or unblock it for the selected card.",
+      "Open a card's Fields to edit attribute values.",
+    ],
+  },
 });
