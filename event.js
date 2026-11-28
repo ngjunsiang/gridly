@@ -29,7 +29,7 @@ function makeEvent(name) {
  * Example
  *   replaceEvent(btnElem, "onclick", aElem, CardClick)
  *   Instead of btnElem emitting an onclick event,
- *   aElem will emit a CardClick event instead.
+ *   aElem will emit a Card chip click instead.
  */
 function replaceEvent(origin, suppressedEvent, target, customEvent, propagate=false) {
   origin[suppressedEvent] = (event) => {
@@ -43,6 +43,7 @@ const Click = Object.freeze({
   dock: makeEvent("click-dock"),
   cell: makeEvent("click-cell"),
   card: makeEvent("click-card"),
+  block: makeEvent("click-block"),  // right-click on a cell
   rowAdd: makeEvent("click-row-add"),
   rowRemove: makeEvent("click-row-remove"),
   columnAdd: makeEvent("click-column-add"),
@@ -60,6 +61,7 @@ const Click = Object.freeze({
 const Hover = Object.freeze({
   dock: makeEvent("hover-dock"),
   cell: makeEvent("hover-cell"),
+  cellBlock: makeEvent("hover-cell-block"),
   card: makeEvent("hover-card"),
 })
 
@@ -71,6 +73,7 @@ const Update = Object.freeze({
   text: makeEvent("update-text"),           // any text input changed (autosave)
   label: makeEvent("update-label"),         // card / row / column renamed
   attribute: makeEvent("update-attribute"), // schema attribute renamed
+  mode: makeEvent("update-mode"),           // scheduling <-> edit board
 })
 
 export { replaceEvent, Click, Hover, Toggle, Update }

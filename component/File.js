@@ -52,10 +52,10 @@ class DataTransfer extends HTMLElement {
     super();
     this.innerHTML = `
       <div id="import-export">
-        <import-data id="import-json" label="Import from JSON" ></import-data>
-        <export-data id="export-json" label="Save to JSON" ></export-data>
-        <export-data id="export-excel" label="Download as Excel" ></export-data>
-        <button type="button" id="clear-board" class="edit-mode">Clear board</button>
+        <import-data id="import-json" label="Import" title="Load a board from a JSON file"></import-data>
+        <export-data id="export-json" label="Save JSON" title="Download the board as a JSON file"></export-data>
+        <export-data id="export-excel" label="Excel" title="Download the board as an Excel file (grid + cards)"></export-data>
+        <button type="button" id="clear-board" class="edit-mode" title="Remove everything and start over">Clear</button>
       </div>
     `;
     this.querySelector("#import-json").registerEvent(Click.importJSON);

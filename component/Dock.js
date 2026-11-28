@@ -15,6 +15,21 @@ class Dock extends HTMLElement {
     let btn = this.querySelector("button");
     replaceEvent(btn, "onclick", this, Click.cardAdd);
     replaceEvent(this, "onclick", this, Click.dock);
+    // Drag & drop: accept cards dragged back out of the grid
+    this.ondragover = (event) => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      this.classList.add("drag-over-valid");
+    };
+    this.ondragleave = () => this.classList.remove("drag-over-valid");
+    this.ondrop = (event) => {
+      event.preventDefault();
+      this.classList.remove("drag-over-valid");
+      const board = this.closest("board-app");
+      if (board && board.activeCard) {
+        this.dispatchEvent(Click.dock);
+      }
+    };
   }
   get id() { return "dock"; }
   insertCard(newId) { this.adopt(new Card(newId)); }
@@ -33,7 +48,7 @@ class Dock extends HTMLElement {
     <div id="dock-scroll"></div>
     <div id="dock-footer">
       <div class="center">
-        <button type="button" class="edit-mode">+</button>
+        <button type="button" class="edit-mode" title="Add a card">+ Card</button>
       </div>
     </div>
   `}

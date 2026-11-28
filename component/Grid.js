@@ -5,9 +5,6 @@ import { settings, label } from '../config.js';
 
 import { replaceEvent, Click, Hover, Toggle, Update } from "../event.js";
 
-import { CSSToggle } from "./Toggle.js";
-customElements.define('toggle-switch', CSSToggle);
-
 // https://medium.com/beginners-guide-to-mobile-web-development/super-and-extends-in-javascript-es6-understanding-the-tough-parts-6120372d3420
 
 
@@ -17,6 +14,40 @@ class DropCell extends HTMLTableCellElement {
     super();
     this.classList.add("drop", "cell");
     replaceEvent(this, "onclick", this, Click.cell);
+    // Right-click blocks/unblocks the cell for the selected card
+    this.oncontextmenu = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.dispatchEvent(Click.block);
+    };
+    // Drag & drop: live valid/invalid feedback, then reuse the FSM
+    // click-cell flow on drop (blocked rejection, swaps, autosave)
+    this.ondragover = (event) => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = this.isDropAllowed() ? "move" : "none";
+      this.classList.add(
+        this.isDropAllowed() ? "drag-over-valid" : "drag-over-invalid"
+      );
+    };
+    this.ondragleave = () => {
+      this.classList.remove("drag-over-valid", "drag-over-invalid");
+    };
+    this.ondrop = (event) => {
+      event.preventDefault();
+      this.classList.remove("drag-over-valid", "drag-over-invalid");
+      const board = this.closest("board-app");
+      if (board && board.activeCard) {
+        this.dispatchEvent(Click.cell);
+      }
+    };
+  }
+  isDropAllowed() {
+    const board = this.closest("board-app");
+    const card = board && board.activeCard;
+    if (!card) { return false; }
+    const constraints = board.querySelector("board-constraints");
+    if (!constraints) { return true; }
+    return !constraints.contains({ card: card, cell: this });
   }
   get id() { return `Row "${this.parentRow.id}", Column "${this.parentColumn.id}"`; }
   get rowId() { return this.parentRow.id; }
@@ -45,8 +76,8 @@ class RowHeader extends HTMLTableCellElement {
     super();
     this.classList.add("mark", "dark", "row-head");
     this.innerHTML = `
-      <input is="editable-text" class="head-name edit-mode" />
-      <button class="remove-row edit-mode">−</button>
+      <input is="editable-text" class="head-name" title="Rename row" />
+      <button class="remove-row edit-mode" title="Remove this row">−</button>
     `;
     const input = this.querySelector("input.head-name");
     input.value = this.getAttribute("id") ?? "";
@@ -77,8 +108,8 @@ class ColumnHeader extends HTMLTableCellElement {
     super();
     this.classList.add("mark", "dark", "column-head");
     this.innerHTML = `
-      <input is="editable-text" class="head-name edit-mode" />
-      <button class="remove-column edit-mode">−</button>
+      <input is="editable-text" class="head-name" title="Rename column" />
+      <button class="remove-column edit-mode" title="Remove this column">−</button>
     `;
     if (newId) { this.id = newId; }
     const input = this.querySelector("input.head-name");
@@ -123,12 +154,9 @@ class Grid extends HTMLTableElement {
     this.createTHead();
     this.tHead.innerHTML = `
       <tr id="header-row">
-        <td class="mark blank">
-          Toggle scheduling mode<br />
-          <toggle-switch id="edit-switch"></toggle-switch>
-        </td>
+        <td class="mark blank corner"></td>
         <td id="new-column" class="mark blank edit-mode">
-          <button class="add-column">+</button>
+          <button class="add-column" title="Add a column">+ Column</button>
         </td>
       </tr>
     `;
@@ -142,7 +170,7 @@ class Grid extends HTMLTableElement {
     this.tFoot.innerHTML = `
       <tr id="footer-row" class="edit-mode">
         <td id="new-row" class="mark blank edit-mode">
-          <button class="add-row">+</button>
+          <button class="add-row" title="Add a row">+ Row</button>
         </td>
       </tr>
     `;
@@ -159,7 +187,7 @@ class Grid extends HTMLTableElement {
     // insert into grid
     const row = new Row(newId);
     this.body.insertBefore(row, null);
-    // add cells for each existing column (header row = toggle td,
+    // add cells for each existing column (header row = corner td,
     // column headers ..., new-column td)
     Array.from(this.headerRow.cells).slice(1, -1).forEach(
       () => row.appendChild(new DropCell())

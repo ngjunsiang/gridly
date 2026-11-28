@@ -1,7 +1,7 @@
 /* gridly service worker — app shell precache + runtime caching.
  * Bump VERSION (or change SHELL contents) to invalidate caches. */
 
-const VERSION = "gridly-v1";
+const VERSION = "gridly-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -23,7 +23,6 @@ const SHELL = [
   "./component/Grid.js",
   "./component/Schema.js",
   "./component/Text.js",
-  "./component/Toggle.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
 ];

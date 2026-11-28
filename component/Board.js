@@ -3,7 +3,7 @@
 
 import { settings, label } from '../config.js';
 
-import { replaceEvent, Click, Hover, Toggle } from "../event.js";
+import { replaceEvent, Click, Hover, Toggle, Update } from "../event.js";
 
 import { DataTransfer } from "./File.js";
 customElements.define('board-data', DataTransfer);
@@ -45,10 +45,23 @@ class Board extends HTMLElement {
     this.__attributes = [];
     this.innerHTML = this.template();
     normalize(this);
+    // Wire the toolbar mode switch
+    this.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => this.setMode(btn.dataset.mode));
+    });
     // Clicks that hit nothing else deselect / no-op via Click.bg
-    replaceEvent(this.querySelector("#drag-outside"), "onclick", this, Click.bg);
+    replaceEvent(this.querySelector("#workspace"), "onclick", this, Click.bg);
     // Tell listeners (e.g. the FSM help sync) the board was rebuilt
     this.dispatchEvent(new Event("board-reset"));
+    this.setMode(this.dataset.mode ?? "scheduling");
+  }
+  setMode(mode) {
+    if (!["scheduling", "edit"].includes(mode)) { return; }
+    this.dataset.mode = mode;
+    this.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.mode === mode);
+    });
+    this.dispatchEvent(Update.mode);
   }
   get attributes() { return this.__attributes ?? []; }
   set attributes(list) {
@@ -58,7 +71,7 @@ class Board extends HTMLElement {
   set activeCard(card) {
     let style = this.querySelector("style");
     if (card) {
-      style.innerHTML = ":not(.block).drop:hover {background-color: blue;}";
+      style.innerHTML = ".drop.cell:not(.block):hover {outline: 2px solid #2196f3; outline-offset: -2px;}";
     } else {
       style.innerHTML = "";
     }
@@ -77,21 +90,35 @@ class Board extends HTMLElement {
 
   template(){ return `
     <style></style>
-    <board-data></board-data>
+    <header id="toolbar">
+      <span id="app-title">gridly</span>
+      <nav id="mode-switch" class="segmented" title="What do you want to do?">
+        <button type="button" class="mode-btn" data-mode="scheduling"
+          title="Place cards on the grid (drag & drop, or click card then cell)">
+          Schedule
+        </button>
+        <button type="button" class="mode-btn" data-mode="edit"
+          title="Add, rename, or remove rows, columns, cards, and attributes">
+          Edit board
+        </button>
+      </nav>
+      <board-data></board-data>
+    </header>
     <board-help></board-help>
-    <div id="drag-outside">
-      <board-dock></board-dock>
-
+    <div id="workspace">
+      <div id="dock-column">
+        <board-dock></board-dock>
+      </div>
       <div id="grid-frame">
         <table is="board-grid">
         </table>
       </div>
-
+      <aside id="side-panel">
+        <board-schema></board-schema>
+        <board-constraints></board-constraints>
+      </aside>
       <div id="obj_new" style="height: 1px; width: 1px;"></div>
     </div>
-
-    <board-schema></board-schema>
-    <board-constraints></board-constraints>
   `}
 }
 

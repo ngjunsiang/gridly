@@ -13,9 +13,9 @@ class Schema extends HTMLElement {
     super();
     this.classList.add("schema");
     this.innerHTML = `
-      <h3>Attributes</h3>
+      <h3 title="Every card gets a field for each attribute">Attributes</h3>
       <div class="schema-list"></div>
-      <button type="button" class="add-attribute edit-mode">+</button>
+      <button type="button" class="add-attribute edit-mode" title="Add an attribute">+ Attribute</button>
     `;
     replaceEvent(
       this.querySelector("button.add-attribute"), "onclick",
@@ -33,8 +33,8 @@ class Schema extends HTMLElement {
       row.className = "schema-row";
       row.dataset.label = attribute;  // old label, read by the rename handler
       row.innerHTML = `
-        <input is="editable-text" class="attr-name" />
-        <button type="button" class="remove-attribute" title="Remove attribute">−</button>
+        <input is="editable-text" class="attr-name" title="Rename attribute" />
+        <button type="button" class="remove-attribute edit-mode" title="Remove attribute">−</button>
       `;
       const input = row.querySelector("input.attr-name");
       input.value = attribute;

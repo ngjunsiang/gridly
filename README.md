@@ -6,14 +6,22 @@ define everything.
 
 ## Features
 
-- **User-defined rows and columns** — add (+ buttons), rename (edit the
-  header inputs), and remove (− buttons) in edit mode.
+- **Drag & drop scheduling** — drag cards from the dock onto the grid
+  (live green/red drop feedback); drag back to the dock to unplace.
+  Click-to-place works too (select a card, click a cell) — handy on
+  touch screens, where HTML5 drag doesn't apply.
+- **Constraints** — select a card and right-click cells to block (red
+  hatch) or unblock them; blocked cells refuse drops and placement.
+- **Two clear modes** — *Schedule* (default) places cards; *Edit board*
+  reveals structural controls: + Row / + Column / + Card / + Attribute,
+  remove buttons, and the Clear action.
+- **User-defined rows and columns** — add, rename (header inputs), and
+  remove.
 - **User-defined card attributes** — define an attribute schema once per
-  board (Attributes panel in edit mode); every card gets those fields.
-- **Constraints** — select a card in edit mode and click cells to toggle
-  blocked (red) slots where that card cannot be placed.
-- **Scheduling mode** — toggle off edit mode, click a card, click a cell
-  to place it; blocked cells refuse placement; the dock unplaces cards.
+  board (Attributes panel); every card gets those fields.
+- **Contextual help bar** — tells you what the current mode/selection
+  allows; transient hints flash when you try something that needs a
+  selection first.
 - **Persistence** — the board autosaves to `localStorage` and restores on
   reload. Export/import JSON for file-level transfer; Excel export
   includes a `Grid` sheet and a `Cards` sheet with attribute values.
