@@ -55,11 +55,16 @@ class DataTransfer extends HTMLElement {
         <import-data id="import-json" label="Import from JSON" ></import-data>
         <export-data id="export-json" label="Save to JSON" ></export-data>
         <export-data id="export-excel" label="Download as Excel" ></export-data>
+        <button type="button" id="clear-board" class="edit-mode">Clear board</button>
       </div>
     `;
     this.querySelector("#import-json").registerEvent(Click.importJSON);
     this.querySelector("#export-json").registerEvent(Click.exportJSON);
     this.querySelector("#export-excel").registerEvent(Click.exportExcel);
+    replaceEvent(
+      this.querySelector("button#clear-board"), "onclick",
+      this, Click.clearBoard,
+    );
   }
 }
 

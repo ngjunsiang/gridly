@@ -3,7 +3,7 @@
 
 import { settings, label } from '../config.js';
 
-import { replaceEvent, Click, Hover, Toggle } from "../event.js";
+import { replaceEvent, Click, Hover, Toggle, Update } from "../event.js";
 
 import { CSSToggle } from "./Toggle.js";
 customElements.define('toggle-switch', CSSToggle);
@@ -24,32 +24,9 @@ class DropCell extends HTMLTableCellElement {
   get parentRow() { return this.closest("tr"); }
   get parentColumn() {
     let tHead = this.closest("table").tHead;
-    let colHead = Array.from(tHead.querySelector("tr").childNodes)
-      .filter(node => node.nodeType === 1)[this.cellIndex];
+    let colHead = Array.from(tHead.querySelector("tr").cells)[this.cellIndex];
     return colHead;
   }
-  // [BEGIN] TO BE DEPRECATED
-  isBlocked() {
-    console.error("Cell.isBlocked() is deprecated! Use Is.Blocked() instead.");
-    return this.classList.contains("block");
-  }
-  toggleBlockState() {
-    console.error("Cell.toggleBlockState() is deprecated! Use Command.ToggleBlock() instead.");
-    this.classList.toggle("block");
-  }
-  block() {
-    console.error("Cell.block() is deprecated! Use Effect.Block() instead.");
-    this.classList.add("block");
-  }
-  unblock() {
-    console.error("Cell.unblock() is deprecated! Use Effect.Unblock() instead.");
-    this.classList.remove("block");
-  }
-  isOccupied() {
-    console.error("Cell.isOccupied() is deprecated! Use Is.Occupied() instead.");
-    return this.childNodes.length > 0;
-  }
-  // [END] TO BE DEPRECATED
   adopt(card) { this.appendChild(card); }
   json() { return {
     element: "cell",
@@ -61,60 +38,82 @@ customElements.define('drop-cell', DropCell, { extends: 'td' });
 
 /**
  * A custom TH element at the start of each row.
+ * The id (row label) is edited via the embedded input.
  */
 class RowHeader extends HTMLTableCellElement {
-  constructor(newId = null) {
+  constructor() {
     super();
-    if (newId) this.id = newId;
     this.classList.add("mark", "dark", "row-head");
-    this.innerHTML += `${this.id}<button class="remove-row edit-mode">−</button>`;
-    replaceEvent(this, "onclick", this, Click.rowRemove);
+    this.innerHTML = `
+      <input is="editable-text" class="head-name edit-mode" />
+      <button class="remove-row edit-mode">−</button>
+    `;
+    const input = this.querySelector("input.head-name");
+    input.value = this.getAttribute("id") ?? "";
+    input.addEventListener("change", () => this.dispatchEvent(Update.label));
+    // Removal is wired to the button only, so clicking the name
+    // input does not remove the row.
+    replaceEvent(
+      this.querySelector("button.remove-row"), "onclick",
+      this, Click.rowRemove,
+    );
   }
   get id() { return this.getAttribute('id'); }
-  set id(newId) { this.setAttribute('id', newId); }
-  json() { return {
-    element: "row",
-    id: this.id,
-  }}
+  set id(newId) {
+    this.setAttribute('id', newId);
+    const input = this.querySelector("input.head-name");
+    if (input) { input.value = newId; }
+  }
+  json() { return this.id; }
 }
 customElements.define('row-header', RowHeader, {extends: 'th'});
 
 /**
  * A custom TH element at the top of each column.
+ * The id (column label) is edited via the embedded input.
  */
 class ColumnHeader extends HTMLTableCellElement {
-  constructor(newId=null, fieldObj={}) {
+  constructor(newId=null) {
     super();
-    this.fields = fieldObj;
-    if (newId) {this.id = newId};
     this.classList.add("mark", "dark", "column-head");
-    this.innerHTML += `${this.id}<button class="remove-column edit-mode">−</button>`;
-    replaceEvent(this, "onclick", this, Click.columnRemove);
+    this.innerHTML = `
+      <input is="editable-text" class="head-name edit-mode" />
+      <button class="remove-column edit-mode">−</button>
+    `;
+    if (newId) { this.id = newId; }
+    const input = this.querySelector("input.head-name");
+    if (!input.value) { input.value = this.getAttribute("id") ?? ""; }
+    input.addEventListener("change", () => this.dispatchEvent(Update.label));
+    // Removal is wired to the button only, so clicking the name
+    // input does not remove the column.
+    replaceEvent(
+      this.querySelector("button.remove-column"), "onclick",
+      this, Click.columnRemove,
+    );
   }
   get id() { return this.getAttribute('id'); }
-  set id(newId) { this.setAttribute('id', newId); }
-  json() { return {
-    element: "column",
-    id: this.id,
-  }}
+  set id(newId) {
+    this.setAttribute('id', newId);
+    const input = this.querySelector("input.head-name");
+    if (input) { input.value = newId; }
+  }
+  json() { return this.id; }
 }
 customElements.define('column-header', ColumnHeader, {extends: 'th'});
 
 class Row extends HTMLTableRowElement {
   constructor(rowId) {
     super();
-    this.innerHTML += `<th is="row-header" id="${rowId}"></th>`;
+    this.innerHTML = `<th is="row-header"></th>`;
     this.id = rowId;
   }
   get id() { return this.querySelector("th").id; }
   set id(newId) {
-    this.querySelector("th").id = newId;
+    // Sets the th id (and its name input) and the tr id
+    const th = this.querySelector("th");
+    th.id = newId;
     this.setAttribute("id", newId);
   }
-  insertCell(index = -1) {
-    dropcell = new DropCell();
-  }  // override base class
-  deleteCell(index) { console.error("Not implemented") }       // override base class
 }
 customElements.define('data-row', Row, { extends: 'tr' });
 
@@ -153,28 +152,31 @@ class Grid extends HTMLTableElement {
       this.footerRow.querySelector("td.edit-mode"), Click.rowAdd
     );
   }
-  getColumnCells(colId) { console.error("Not implemented"); }
   insertRow(index = -1, newId) {
     // create row
-    newId = newId ? newId : window.prompt("Enter id for new row", settings.PLACEHOLDER);
+    newId = newId ? newId : window.prompt("Enter label for new row", settings.PLACEHOLDER);
+    if (!newId) { return null; }  // prompt cancelled
     // insert into grid
-    this.body.insertBefore(new Row(newId), null);
+    const row = new Row(newId);
+    this.body.insertBefore(row, null);
+    // add cells for each existing column (header row = toggle td,
+    // column headers ..., new-column td)
+    Array.from(this.headerRow.cells).slice(1, -1).forEach(
+      () => row.appendChild(new DropCell())
+    );
+    return newId;
   }
   insertColumn(index = -1, newId) {
-    newId = newId ? newId : window.prompt("Enter id for new column", settings.PLACEHOLDER);
+    newId = newId ? newId : window.prompt("Enter label for new column", settings.PLACEHOLDER);
+    if (!newId) { return null; }  // prompt cancelled
     let th = new ColumnHeader(newId);
     // insert header into header row
     this.headerRow.insertBefore(th, this.headerRow.lastElementChild);
     // add cells for each row
-    this.body.childNodes.forEach(
-      tr => tr.appendChild(new DropCell(tr.id, newId))
+    Array.from(this.body.rows).forEach(
+      tr => tr.appendChild(new DropCell())
     );
-  }
-  deleteRow(index = -1) {
-    console.error("Grid.deleteRow() is not implemented");
-  }
-  deleteColumn(index = -1) {
-    console.error("Grid.deleteColumn() is not implemented");
+    return newId;
   }
 }
 

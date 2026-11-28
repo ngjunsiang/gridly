@@ -3,18 +3,22 @@
 
 import { settings, label } from '../config.js';
 
+import { replaceEvent, Click, Hover, Toggle } from "../event.js";
+
 import { DataTransfer } from "./File.js";
-customElements.define('puzzle-data', DataTransfer);
+customElements.define('board-data', DataTransfer);
 import { Text } from "./Text.js";
-customElements.define('puzzle-help', Text);
+customElements.define('board-help', Text);
 import { Grid } from "./Grid.js";
-customElements.define('puzzle-grid', Grid, { extends: 'table' });
+customElements.define('board-grid', Grid, { extends: 'table' });
 import { Dock } from "./Dock.js";
-customElements.define('puzzle-dock', Dock);
+customElements.define('board-dock', Dock);
+import { Schema } from "./Schema.js";
+customElements.define('board-schema', Schema);
 import { Constraint } from "./Constraint.js";
-customElements.define('puzzle-constraint', Constraint);
+customElements.define('board-constraints', Constraint);
 import { Card } from "./Card.js";
-customElements.define('puzzle-card', Card);
+customElements.define('board-card', Card);
 
 function normalize(elem) {
   // Strip whitespace text nodes
@@ -28,21 +32,27 @@ function normalize(elem) {
     .forEach(node => normalize(node));
 }
 
-class Puzzle extends HTMLElement {
+class Board extends HTMLElement {
   constructor() {
     super();
     this.reset();
   }
   reset() {
     // Abstracting a reset method allows re-initialising the
-    // puzzle from loaded data
+    // board from loaded data
     this.__activeCard = null;
     this.hoverCell = null;
-    this.rowCount = 0;
-    this.columnCount = 0;
-    this.cardCount = 0;
+    this.__attributes = [];
     this.innerHTML = this.template();
     normalize(this);
+    // Clicks that hit nothing else deselect / no-op via Click.bg
+    replaceEvent(this.querySelector("#drag-outside"), "onclick", this, Click.bg);
+    // Tell listeners (e.g. the FSM help sync) the board was rebuilt
+    this.dispatchEvent(new Event("board-reset"));
+  }
+  get attributes() { return this.__attributes ?? []; }
+  set attributes(list) {
+    this.__attributes = Array.isArray(list) ? [...list] : [];
   }
   get activeCard() { return this.__activeCard; }
   set activeCard(card) {
@@ -55,36 +65,36 @@ class Puzzle extends HTMLElement {
     this.__activeCard = card;
   }
   get rows() {
-    return Array.from(this.querySelectorAll("tbody").childNodes)
-    .map(tr => tr.id);
+    return Array.from(this.querySelectorAll("tbody tr")).map(tr => tr.id);
   }
   get columns() {
-    return Array.from(this.querySelectorAll("thead th"))
-    .map(th => th.id);
+    return Array.from(this.querySelectorAll("thead th.column-head"))
+      .map(th => th.id);
   }
   get cards() {
-    return Array.from(this.querySelectorAll());
+    return Array.from(this.querySelectorAll(".card"));
   }
 
   template(){ return `
     <style></style>
-    <puzzle-data></puzzle-data>
-    <puzzle-help></puzzle-help>
+    <board-data></board-data>
+    <board-help></board-help>
     <div id="drag-outside">
-      <puzzle-dock></puzzle-dock>
-      
+      <board-dock></board-dock>
+
       <div id="grid-frame">
-        <table is="puzzle-grid">
+        <table is="board-grid">
         </table>
       </div>
 
       <div id="obj_new" style="height: 1px; width: 1px;"></div>
     </div>
 
-    <puzzle-constraint></puzzle-constraint>
+    <board-schema></board-schema>
+    <board-constraints></board-constraints>
   `}
 }
 
 
 
-export { Puzzle }
+export { Board }

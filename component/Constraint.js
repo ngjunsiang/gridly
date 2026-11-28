@@ -1,21 +1,33 @@
 /* enable strict mode */
 "use strict";
 
-class ConstraintRule {
-  constructor(cardNode, cellNode) {
-    this.card = cardNode;
-    this.cellNode = cellNode;
-  }
-}
-
+/**
+ * A constraint rule maps a card to a list of blocked cells.
+ * The DOM structure mirrors the data:
+ *   <board-constraints>
+ *     <dl>
+ *       <dt is="card-rule">   one per constrained card
+ *         <dd is="cell-rule"> one per blocked cell
+ */
 class CardRule extends HTMLElement {
   constructor(cardNode) {
     super();
     this.card = cardNode;
+    this.refresh();
+  }
+  refresh() {
+    // Update only the name span — the dd (cell rule) children must stay
+    let span = this.querySelector(".rule-card-name");
+    if (!span) {
+      span = document.createElement("span");
+      span.className = "rule-card-name";
+      this.insertBefore(span, this.firstChild);
+    }
+    span.textContent = this.card.id;
   }
   add(cellNode) {
     let cellRule = Array.from(this.childNodes).find(
-      cellRule => cellRule === cellNode
+      node => node.cell === cellNode
     );
     if (!cellRule) {
       cellRule = new CellRule(cellNode);
@@ -29,7 +41,10 @@ class CellRule extends HTMLElement {
   constructor(cellNode) {
     super();
     this.cell = cellNode;
-    this.innerHTML = `${cellNode.rowId}, ${cellNode.colId}`;
+    this.refresh();
+  }
+  refresh() {
+    this.innerHTML = `${this.cell.rowId}, ${this.cell.colId}`;
   }
   get card() { return this.parentNode.card; }
 }
@@ -57,7 +72,7 @@ class Constraint extends HTMLElement {
   add(query) {
     let { card, cell } = query;
     let cardRule = Array.from(this.querySelectorAll("dt")).find(
-      cardRule => cardRule === card
+      cardRule => cardRule.card === card
     );
     if (!cardRule) {
       cardRule = new CardRule(card);
@@ -75,12 +90,20 @@ class Constraint extends HTMLElement {
     });
     Array.from(this.querySelectorAll("dt"))
     .forEach(cardRule => {
-      if (cardRule.childNodes.length === 0) cardRule.remove();
+      if (cardRule.querySelectorAll("dd").length === 0) cardRule.remove();
     });
   }
+  refreshAll() {
+    // Captions cache row/column/card names; refresh after renames
+    this.querySelectorAll("dt").forEach(cardRule => cardRule.refresh());
+    this.querySelectorAll("dd").forEach(cellRule => cellRule.refresh());
+  }
   json() {
-    let json = this.query({}).map(pair => pair.map(item => item.json()));
-    return json ? json : {};
+    return this.query({}).map(([card, cell]) => ({
+      card: card.id,
+      row: cell.rowId,
+      column: cell.colId,
+    }));
   }
 }
 
