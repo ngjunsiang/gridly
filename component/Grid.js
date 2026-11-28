@@ -78,7 +78,7 @@ class RowHeader extends HTMLTableCellElement {
     this.innerHTML = `
       <span class="head-wrap">
         <input is="editable-text" class="head-name" title="Rename row" />
-        <button class="remove-row edit-mode" title="Remove this row">−</button>
+        <button class="remove-row edit-mode" title="Remove this row"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5h11M5.5 4.5v-2h5v2M4 4.5l.7 9h6.6l.7-9M6.5 7v4.5M9.5 7v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
       </span>
     `;
     const input = this.querySelector("input.head-name");
@@ -112,7 +112,7 @@ class ColumnHeader extends HTMLTableCellElement {
     this.innerHTML = `
       <span class="head-wrap">
         <input is="editable-text" class="head-name" title="Rename column" />
-        <button class="remove-column edit-mode" title="Remove this column">−</button>
+        <button class="remove-column edit-mode" title="Remove this column"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5h11M5.5 4.5v-2h5v2M4 4.5l.7 9h6.6l.7-9M6.5 7v4.5M9.5 7v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
       </span>
     `;
     if (newId) { this.id = newId; }

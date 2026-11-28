@@ -10,7 +10,7 @@ class Card extends HTMLElement {
     super();
     this.innerHTML = `
     <input is="editable-text" class="card-name" title="Rename card (Edit mode)" />
-    <button type="button" class="remove-card edit-mode" title="Remove this card">−</button>
+    <button type="button" class="remove-card edit-mode" title="Remove this card"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5h11M5.5 4.5v-2h5v2M4 4.5l.7 9h6.6l.7-9M6.5 7v4.5M9.5 7v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
     <details is="field-list" open></details>
     `;
     this.id = id;

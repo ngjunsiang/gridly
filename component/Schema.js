@@ -34,7 +34,7 @@ class Schema extends HTMLElement {
       row.dataset.label = attribute;  // old label, read by the rename handler
       row.innerHTML = `
         <input is="editable-text" class="attr-name" title="Rename attribute" />
-        <button type="button" class="remove-attribute edit-mode" title="Remove attribute">−</button>
+        <button type="button" class="remove-attribute edit-mode" title="Remove attribute"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5h11M5.5 4.5v-2h5v2M4 4.5l.7 9h6.6l.7-9M6.5 7v4.5M9.5 7v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
       `;
       const input = row.querySelector("input.attr-name");
       input.value = attribute;
