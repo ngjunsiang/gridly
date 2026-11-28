@@ -162,18 +162,23 @@ export const initStateMachine = (context) => {
   const lookup = initLookup(component, context);
   const cmd = initCommand(context);
 
-  // Transient hint shown in the help bar (restored automatically)
+  // Transient hint shown in the help bar (restored automatically).
+  // Deferred to a macrotask so the handler's own same-state
+  // transition (whose afterReceive rewrites the help bar) completes
+  // before the hint lands.
   let hintTimer = null;
   const flashHint = (message) => {
-    const help = component.Help();
-    if (!help) { return; }
-    help.update([message]);
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => {
-      if (context.__state) {
-        help.update(currentHelpContents(context, context.__state.name));
-      }
-    }, 3000);
+      const help = component.Help();
+      if (!help) { return; }
+      help.update([message]);
+      hintTimer = setTimeout(() => {
+        if (context.__state) {
+          help.update(currentHelpContents(context, context.__state.name));
+        }
+      }, 3000);
+    }, 0);
   };
 
   // WIRING — every handler is registered on both states; behaviour
