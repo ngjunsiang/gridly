@@ -292,7 +292,9 @@ board-card editable-field input:focus { border-color: var(--accent); background:
   font-size: 13px;
 }
 #workspace th.column-head { min-width: 120px; }
-#workspace th.row-head, #workspace th.column-head { background: #f3f4f6; }
+/* headers read as shaded chips in Edit, plain labels in Placement */
+board-app[data-mode="edit"] #workspace th.row-head,
+board-app[data-mode="edit"] #workspace th.column-head { background: #f3f4f6; }
 #workspace .corner { width: 130px; min-width: 120px; border: none; background: transparent; }
 
 /* header labels: quiet inputs that read as text */
@@ -320,6 +322,25 @@ input.head-name:focus { border-color: var(--accent); background: var(--panel); }
   color: var(--muted);
 }
 #workspace th button:hover { color: var(--danger); border-color: var(--danger); }
+#workspace button.remove-card,
+#workspace th button.remove-row,
+#workspace th button.remove-column,
+board-schema button.remove-attribute {
+  color: var(--danger);
+  border-color: #fecaca;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+}
+#workspace button.remove-card:hover,
+#workspace th button.remove-row:hover,
+#workspace th button.remove-column:hover,
+board-schema button.remove-attribute:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
 button.add-row:hover, button.add-column:hover { color: var(--ok); border-color: var(--ok); }
 
 /* cells */
@@ -356,8 +377,8 @@ board-schema input.attr-name {
   flex: 1;
   font-size: 13px;
   border-color: transparent;
-  background: #f3f4f6;
 }
+board-app[data-mode="edit"] board-schema input.attr-name { background: #f3f4f6; }
 board-schema input.attr-name:hover { border-color: var(--line); }
 board-schema input.attr-name:focus { border-color: var(--accent); background: var(--panel); }
 board-schema .schema-list:empty::after {
@@ -389,7 +410,15 @@ board-card editable-field label {
 }
 board-card editable-field input { width: 100%; font-size: 12px; }
 
-/* labels are read-only outside Edit mode */
+/* labels are structure: fully inert outside Edit mode (no hover
+   feedback, no text selection); cards stay clickable for selection */
+board-app[data-mode="scheduling"] input.head-name,
+board-app[data-mode="scheduling"] board-schema input.attr-name {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* read-only inputs never show a text cursor */
 input[readonly] { cursor: default; }
 input.head-name[readonly]:hover,
 .card input.card-name[readonly]:hover,
