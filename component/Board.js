@@ -46,7 +46,7 @@ class Board extends HTMLElement {
     this.innerHTML = this.template();
     normalize(this);
     // Wire the toolbar mode switch
-    this.querySelectorAll(".mode-btn").forEach(btn => {
+    this.querySelectorAll(".mode-label").forEach(btn => {
       btn.addEventListener("click", () => this.setMode(btn.dataset.mode));
     });
     // Clicks that hit nothing else deselect / no-op via Click.bg
@@ -58,9 +58,6 @@ class Board extends HTMLElement {
   setMode(mode) {
     if (!["scheduling", "edit"].includes(mode)) { return; }
     this.dataset.mode = mode;
-    this.querySelectorAll(".mode-btn").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.mode === mode);
-    });
     this.dispatchEvent(Update.mode);
   }
   get attributes() { return this.__attributes ?? []; }
@@ -92,15 +89,13 @@ class Board extends HTMLElement {
     <style></style>
     <header id="toolbar">
       <span id="app-title">gridly</span>
-      <nav id="mode-switch" class="segmented" title="What do you want to do?">
-        <button type="button" class="mode-btn" data-mode="scheduling"
-          title="Place cards on the grid (drag & drop, or click card then cell)">
-          Schedule
-        </button>
-        <button type="button" class="mode-btn" data-mode="edit"
-          title="Add, rename, or remove rows, columns, cards, and attributes">
-          Edit board
-        </button>
+      <nav id="mode-switch" class="mode-toggle" aria-label="Mode"
+        title="Placement: put cards on the grid. Edit: add or rename rows, columns, cards, and attributes.">
+        <button type="button" class="mode-label" data-mode="edit"
+          title="Add, rename, or remove rows, columns, cards, and attributes">Edit</button>
+        <span class="mode-knob" aria-hidden="true"></span>
+        <button type="button" class="mode-label" data-mode="scheduling"
+          title="Place cards on the grid (drag & drop, or click card then cell)">Placement</button>
       </nav>
       <board-data></board-data>
     </header>

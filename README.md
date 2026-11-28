@@ -12,9 +12,9 @@ define everything.
   touch screens, where HTML5 drag doesn't apply.
 - **Constraints** — select a card and right-click cells to block (red
   hatch) or unblock them; blocked cells refuse drops and placement.
-- **Two clear modes** — *Schedule* (default) places cards; *Edit board*
-  reveals structural controls: + Row / + Column / + Card / + Attribute,
-  remove buttons, and the Clear action.
+- **Two clear modes** — the toolbar toggle switches between *Placement*
+  (default; put cards on the grid) and *Edit* (structural controls:
+  + Row / + Column / + Card / + Attribute, remove buttons, Clear).
 - **User-defined rows and columns** — add, rename (header inputs), and
   remove.
 - **User-defined card attributes** — define an attribute schema once per
