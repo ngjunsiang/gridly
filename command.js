@@ -134,6 +134,20 @@ const importBoardJSON = (context, json) => {
     ).filter(Boolean);
     const schema = component.Schema();
     if (schema) { schema.update(); }
+  } else {
+    // Legacy boards have no schema: derive one from the union of the
+    // cards' field labels (first-seen order) so values survive import
+    const derived = [];
+    (json.cards || []).forEach(entry => {
+      Object.keys(normFields(entry?.fields)).forEach(label => {
+        if (label && !derived.includes(label)) { derived.push(label); }
+      });
+    });
+    if (derived.length > 0) {
+      board.attributes = derived;
+      const schema = component.Schema();
+      if (schema) { schema.update(); }
+    }
   }
 
   (json.rows || []).map(normId).filter(Boolean)
