@@ -45,6 +45,7 @@ class Dock extends HTMLElement {
     element: "dock",
   }}
   template() { return `
+    <div class="dock-title">Dock</div>
     <div id="dock-scroll"></div>
     <div id="dock-footer">
       <div class="center">

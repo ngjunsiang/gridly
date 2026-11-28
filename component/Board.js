@@ -74,9 +74,13 @@ class Board extends HTMLElement {
   setMode(mode) {
     if (!["scheduling", "edit"].includes(mode)) { return; }
     this.dataset.mode = mode;
-    // Labels are structure: editable only in Edit mode
+    // Labels are structure: editable only in Edit mode (readOnly +
+    // out of the tab order while in Placement)
     this.querySelectorAll("input.head-name, input.card-name, input.attr-name")
-      .forEach(input => { input.readOnly = (mode !== "edit"); });
+      .forEach(input => {
+        input.readOnly = (mode !== "edit");
+        input.tabIndex = (mode === "edit") ? 0 : -1;
+      });
     this.dispatchEvent(Update.mode);
   }
   toggleFields(on) {

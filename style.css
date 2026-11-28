@@ -205,6 +205,17 @@ board-help p { margin: 2px 0; }
   padding: 6px 4px;
 }
 #dock-footer { display: flex; justify-content: center; padding-top: 8px; }
+#dock-column board-dock.drag-over-valid {
+  background: var(--ok-soft);
+  outline: 2px dashed var(--ok);
+  outline-offset: -2px;
+}
+.dock-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  margin: 2px 0 6px;
+}
 
 /* ---------- cards ---------- */
 .card {
@@ -416,6 +427,16 @@ board-app[data-mode="scheduling"] input.head-name,
 board-app[data-mode="scheduling"] board-schema input.attr-name {
   pointer-events: none;
   user-select: none;
+}
+/* selecting a card by clicking its label must not present the label
+   as editable — no focus/hover ring on card names in Placement */
+board-app[data-mode="scheduling"] .card input.card-name:hover,
+board-app[data-mode="scheduling"] .card input.card-name:focus {
+  border-color: transparent;
+  background: transparent;
+}
+board-app[data-mode="scheduling"] .card input.card-name:focus-visible {
+  outline: none;
 }
 
 /* read-only inputs never show a text cursor */
