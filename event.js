@@ -13,7 +13,7 @@ function makeEvent(name) {
 
 /**
  * Replaces the original DOM events with custom events
- * 
+ *
  * Arguments
  * - origin
  *   The element that originally emitted the event
@@ -25,7 +25,7 @@ function makeEvent(name) {
  *   The custom event to emit
  * - propagate: true | false(default)
  *   Whether the original event should bubble(propagate) to parent
- * 
+ *
  * Example
  *   replaceEvent(btnElem, "onclick", aElem, CardClick)
  *   Instead of btnElem emitting an onclick event,
@@ -35,8 +35,7 @@ function replaceEvent(origin, suppressedEvent, target, customEvent, propagate=fa
   origin[suppressedEvent] = (event) => {
     if (!propagate) {event.stopPropagation();}
     target.dispatchEvent(customEvent);
-  };;
-  // Object.defineProperty(element, event, dispatchEvent);
+  };
 }
 
 const Click = Object.freeze({
@@ -50,6 +49,9 @@ const Click = Object.freeze({
   columnRemove: makeEvent("click-column-remove"),
   cardAdd: makeEvent("click-card-add"),
   cardRemove: makeEvent("click-card-remove"),
+  attributeAdd: makeEvent("click-attribute-add"),
+  attributeRemove: makeEvent("click-attribute-remove"),
+  clearBoard: makeEvent("click-clear-board"),
   importJSON: makeEvent("click-import-json"),
   exportJSON: makeEvent("click-export-json"),
   exportExcel: makeEvent("click-export-excel"),
@@ -66,8 +68,9 @@ const Toggle = Object.freeze({
 })
 
 const Update = Object.freeze({
-  text: makeEvent("update-text"),
-  toggle: makeEvent("update-toggle"),
+  text: makeEvent("update-text"),           // any text input changed (autosave)
+  label: makeEvent("update-label"),         // card / row / column renamed
+  attribute: makeEvent("update-attribute"), // schema attribute renamed
 })
 
 export { replaceEvent, Click, Hover, Toggle, Update }

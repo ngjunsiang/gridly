@@ -25,11 +25,12 @@ class Text extends HTMLElement {
   }
 }
 
+/**
+ * A single labelled text input, used for card attribute values.
+ */
 class Field extends HTMLElement {
   constructor(label, value) {
     super();
-    // this.attachShadow({mode: open});
-    // this.shadowRoot.innerHTML
     this.innerHTML = `
     <style>${this.css()}</style>
     <label></label>
@@ -56,28 +57,45 @@ class Field extends HTMLElement {
 }
 customElements.define('editable-field', Field);
 
+/**
+ * A card's attribute fields, kept in sync with the board attribute
+ * schema. Renders one <editable-field> per schema label; values are
+ * preserved across schema rebuilds by matching labels.
+ */
 class FieldList extends HTMLDetailsElement {
-  constructor(fieldArray=[]) {
+  constructor() {
     super();
     this.innerHTML += `<style>${this.css()}</style>`;
     this.innerHTML += `<summary>Fields</summary>`;
-    fieldArray.forEach(fieldName => this.add(fieldName));
-
-    // EXPERIMENTAL
-    this.addEventListener(
-      "update-text",
-      (event) => console.log(event),
-    )
+    // Cards created inside a board pick up its attribute schema
+    const board = this.closest("board-app");
+    if (board && board.attributes) { this.setSchema(board.attributes); }
   }
   css() { return 'editable-field { display: block; }'; }
-  add(fieldName, fieldValue, optObj={}) {
-    // Future work: use optObj to set options e.g. type
-    this.appendChild(new Field(fieldName, fieldValue));
+  add(label, value) {
+    this.appendChild(new Field(label, value));
+  }
+  setSchema(labels) {
+    // Rebuild the field list in schema order, preserving existing values
+    const values = this.json();
+    Array.from(this.querySelectorAll("editable-field")).forEach(
+      field => field.remove()
+    );
+    labels.forEach(label => this.add(label, values[label] ?? ""));
+  }
+  setValues(valuesObj) {
+    Object.entries(valuesObj || {}).forEach(([label, value]) => {
+      const field = Array.from(this.querySelectorAll("editable-field"))
+        .find(field => field.label === label);
+      if (field) { field.value = value; }
+    });
   }
   json() {
-    return Array.from(this.childNodes).forEach(
-      fieldNode => fieldNode.json()
+    const result = {};
+    Array.from(this.querySelectorAll("editable-field")).forEach(
+      field => { result[field.label] = field.value; }
     );
+    return result;
   }
 }
 customElements.define('field-list', FieldList, {extends: "details"});

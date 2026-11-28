@@ -1,11 +1,14 @@
 /* enable strict mode */
 "use strict";
 
-import { Click, Hover, Toggle } from "./event.js";
+import { Click, Toggle, Update } from "./event.js";
 
 import { settings, helpContents } from './config.js';
 
-import { initIs, initEffect, initComponent, initLookup, initCommand } from './command.js';
+import {
+  initIs, initEffect, initComponent, initLookup, initCommand,
+  exportBoardJSON, importBoardJSON, initAutosave,
+} from './command.js';
 
 // Assert that callback returns true when called with elem
 function assert(callback, elem) {
@@ -23,7 +26,6 @@ function logEvent(thisState, event, nextState) {
     console.log(format(`
       row="${target.rowId}", col="${target.colId}"
     `.trim()));
-    // console.log(`[${event.type}] (row="${target.rowId}", col="${target.colId}")`);
   }
   else if (target.id) {
     console.log(format(`${target.id}`));
@@ -38,7 +40,7 @@ function logEvent(thisState, event, nextState) {
  *   keys are events, while values are handlers.
  * - a standard handler that handles events according to an event map.
  * - methods to set or delete handlers from the event map.
- * - a transition() method to change the machine’s state.
+ * - a transition() method to change the machine's state.
  * - a receive() method used when the machine enters that state.
  */
 function registerStateHandlers(element, callback, eventNames) {
@@ -62,7 +64,7 @@ function unregisterStateHandlers(element, callback, eventNames) {
 // STATE CLASS DEFINITION
  /**
   * Base class for state
-  * 
+  *
   * Each state is instantiated with the following methods:
   *
   * - handleEvent(event)
@@ -153,6 +155,135 @@ export const initStateMachine = (context) => {
   const cmd = initCommand(context);
 
   // WIRING
+
+  // Renaming cards, rows, and columns works in any mode
+  const wireRenameHandlers = (state) => {
+    state.setEventHandler(Update.label, (event) => {
+      const target = event.target;
+      if (elemIs.Card(target)) { cmd.RenameCard(target); }
+      else if (elemIs.RowHead(target)) { cmd.RenameRow(target); }
+      else if (elemIs.ColHead(target)) { cmd.RenameColumn(target); }
+      return state;
+    });
+  };
+  [IdleMode, IdleModeCardSelected, EditMode, EditModeCardSelected]
+    .forEach(wireRenameHandlers);
+
+  // Handlers shared by both edit-mode states
+  const wireEditHandlers = (state) => {
+    state.setEventHandler(Click.rowAdd,
+      (event) => {
+        cmd.AddRow();
+        return state;
+      },
+    );
+    state.setEventHandler(Click.rowRemove,
+      (event) => {
+        assert(elemIs.RowHead, event.target);
+        cmd.RemoveRow(event.target);
+        return state;
+      },
+    );
+    state.setEventHandler(Click.columnAdd,
+      (event) => {
+        cmd.AddColumn();
+        return state;
+      },
+    );
+    state.setEventHandler(Click.columnRemove,
+      (event) => {
+        assert(elemIs.ColHead, event.target);
+        cmd.RemoveColumn(event.target);
+        return state;
+      },
+    );
+    state.setEventHandler(Click.cardAdd,
+      (event) => {
+        cmd.AddCard();
+        return state;
+      },
+    );
+    state.setEventHandler(Click.cardRemove,
+      (event) => {
+        assert(elemIs.Card, event.target);
+        if (lookup.ActiveCard() === event.target) { cmd.SelectCard(null); }
+        cmd.RemoveCard(event.target);
+        return state;
+      },
+    );
+    state.setEventHandler(Click.attributeAdd,
+      (event) => {
+        cmd.AddAttribute();
+        return state;
+      },
+    );
+    state.setEventHandler(Click.attributeRemove,
+      (event) => {
+        cmd.RemoveAttribute(event.target.dataset.label);
+        return state;
+      },
+    );
+    state.setEventHandler(Update.attribute,
+      (event) => {
+        const row = event.target;
+        cmd.RenameAttribute(row.dataset.label, row.querySelector("input").value);
+        return state;
+      },
+    );
+    state.setEventHandler(Click.clearBoard,
+      (event) => {
+        cmd.ClearBoard();
+        return state;
+      },
+    );
+    state.setEventHandler(Click.importJSON,
+      (event) => {
+        let input = event.target.querySelector("input");
+        if (input.files.length === 0) {
+          alert("No JSON file uploaded");
+          return state;
+        }
+        input.files[0].text().then(text => {
+          let json;
+          try {
+            json = JSON.parse(text);
+          } catch (error) {
+            alert(`Could not parse JSON file: ${error.message}`);
+            return;
+          }
+          console.log(`Importing data from JSON file ...`);
+          importBoardJSON(context, json);
+        });
+        return state;
+      },
+    );
+    state.setEventHandler(Click.exportJSON,
+      (event) => {
+        let a = event.target;  // <a> element
+        let data = JSON.stringify(exportBoardJSON(context));
+        let file = new Blob([data], {type: "application/json"});
+        a.href = URL.createObjectURL(file);
+        a.download = "gridly-board.json";
+        // a element seems to have default click action, no need to call a.click()
+        return state;
+      },
+    );
+    state.setEventHandler(Click.exportExcel,
+      (event) => {
+        // See https://github.com/SheetJS/sheetjs
+        let { grid, cards } = cmd.ExportExcel();
+        let workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(grid), "Grid");
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(cards), "Cards");
+        XLSX.writeFile(workbook, "gridly-board.xlsx");
+        return state;
+      },
+    );
+  };
+  wireEditHandlers(EditMode);
+  wireEditHandlers(EditModeCardSelected);
+
+  // IDLE MODE (scheduling)
   IdleMode.setEventHandler(Click.card,
     (event) => {
       assert(elemIs.Card, event.target);
@@ -166,6 +297,7 @@ export const initStateMachine = (context) => {
       return EditMode;  // nextState
     },
   );
+
   IdleModeCardSelected.setEventHandler(Click.card,
     (event) => {
       assert(elemIs.Card, event.target);
@@ -182,22 +314,15 @@ export const initStateMachine = (context) => {
   );
   IdleModeCardSelected.setEventHandler(Click.cell,
     (event) => {
-      // event.preventDefault();
       assert(elemIs.Cell, event.target);
       let cell = event.target;
       let activeCard = lookup.ActiveCard();
-
-      // If card is in a cell, cell event may fire when card is clicked
-      // If this happens, do nothing and save CPU cycles
-      // if (card.parentDrop === cell) { return IdleModeCardSelected; }
-      // ^^^ This should no longer be happening
-      // since event propagation is prevented
 
       if (elemIs.Blocked(event.target)) {
         // Do nothing
         return IdleModeCardSelected;  // nextState
       }
-      
+
       if (elemIs.Occupied(event.target)) {
         cmd.EmptyCell(event.target);
       }
@@ -228,27 +353,14 @@ export const initStateMachine = (context) => {
       return IdleMode;  // nextState
     },
   );
-  IdleModeCardSelected.setEventHandler(Hover.cell,
-    (event) => {
-      // Data updates
-      // let card = lookup.ActiveCard();
-      // let prevCell = context.hoverCell;
-      // let thisCell = Cell(context, event.target.dataset.row, event.target.dataset.column);
-      // context.hoverCell = thisCell;
-
-      // Style updates
-      // if (thisCell.isBlocking(card.id)) { void(0); }
-      // else if (thisCell.id !== prevCell.id) { thisCell._style("hover"); }
-      // prevCell._destyle("hover");
-      return IdleModeCardSelected;  // nextState
-    },
-  );
   IdleModeCardSelected.setEventHandler(Toggle.edit,
     (event) => {
       lookup.EditElements().forEach(effect.Unhide);
       return EditModeCardSelected;  // nextState
     },
   );
+
+  // EDIT MODE
   EditMode.setEventHandler(Toggle.edit,
     (event) => {
       lookup.EditElements().forEach(effect.Hide);
@@ -262,143 +374,12 @@ export const initStateMachine = (context) => {
       return EditModeCardSelected;  // nextState
     },
   );
-  EditMode.setEventHandler(Click.rowAdd,
+
+  // EDIT MODE, CARD SELECTED
+  EditModeCardSelected.setEventHandler(Toggle.edit,
     (event) => {
-      cmd.AddRow();
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.rowRemove,
-    (event) => {
-      assert(elemIs.Row, event.target);
-      cmd.RemoveRow(event.target);
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.columnAdd,
-    (event) => {
-      cmd.AddColumn();
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.columnRemove,
-    (event) => {
-      assert(elemIs.ColHead, event.target);
-      cmd.RemoveColumn(event.target);
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.cardAdd,
-    (event) => {
-      cmd.AddCard();
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.cardRemove,
-    (event) => {
-      assert(elemIs.Card, event.target);
-      cmd.RemoveCard(event.target);
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.importJSON,
-    (event) => {
-      let app = component.Root();
-      let input = event.target.querySelector("input");
-      if (input.files.length === 0) {
-        alert("No JSON file uploaded");
-        return EditMode;  // nextState
-      }
-      input.files[0].text().then(text => {
-        let json = JSON.parse(text);
-        console.log(`Placeholder message: resetting app`);
-        app.reset();
-        console.log(`Importing data from JSON file ...`);
-        // context.from_json(json);
-        // Cannot use command to import, because commands cannot
-        // invoke  other commands
-        if (!json) { return; }
-        if (json.rows) {
-          json.rows.forEach(row => cmd.AddRow(row.id));
-        }
-        if (json.columns) {
-          json.columns.forEach(col => cmd.AddColumn(col.id));
-        }
-        if (json.cards) {
-          json.cards.forEach(card => {
-            cmd.AddCard(card.id);
-            if (card.in.element === "cell") {
-              cmd.MoveCard(
-                lookup.CardFromId(card.id),
-                lookup.CellFromRowCol(card.in.row, card.in.column),
-              );
-            }
-          })
-        }
-        if (json.constraints) {
-          json.constraints.forEach(constraint => {
-            let [ cardJSON, cellJSON ] = constraint;
-            cmd.AddConstraint(cardJSON.id, cellJSON.row, cellJSON.column);
-          });
-        };
-      });
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.exportJSON,
-    (event) => {
-      // See http://www.4codev.com/javascript/download-save-json-content-to-local-file-in-javascript-idpx473668115863369846.html
-      let exportData = cmd.ExportJSON();
-      let file = new Blob(
-        [JSON.stringify(exportData)],
-        {type: "application/json"},
-      );
-      let a = event.target;  // <a> element
-      a.href = URL.createObjectURL(file);
-      a.download = "export-data.json";
-      // a element seems to have default click action, no need to call a.click()
-      return EditMode;  // nextState
-    },
-  );
-  EditMode.setEventHandler(Click.exportExcel,
-    (event) => {
-      // See https://github.com/SheetJS/sheetjs
-      // Need data in this format:
-      // let json = [
-      //   [null,"Room 1","Room 2","Room 3","Room 4","Room 5","Room 6","Room 7","Room 8","Room 9"],
-      //   ["Day 1 Slot 1"],
-      //   ["Day 1 Slot 2"],
-      //   ["Day 1 Slot 3"],
-      //   ["Day 1 Slot 4"],
-      //   ["Day 1 Slot 5"],
-      //   ["Day 2 Slot 1","NY001"],
-      //   ["Day 2 Slot 2",null,null,null,null,"NY078"],
-      //   ["Day 2 Slot 3"],
-      //   ["Day 2 Slot 4"],
-      //   ["Day 2 Slot 5","NY067"],
-      //   ["Day 3 Slot 1"],
-      //   ["Day 3 Slot 2"],
-      //   ["Day 3 Slot 3"],
-      //   ["Day 3 Slot 4"],
-      //   ["Day 3 Slot 5"],
-      //   ["Day 4 Slot 1"],
-      //   ["Day 4 Slot 2"],
-      //   ["Day 4 Slot 3"],
-      //   ["Day 4 Slot 4",null,null,null,null,null,null,"NY165"],
-      //   ["Day 4 Slot 5"],
-      //   ["Day 5 Slot 1"],
-      //   ["Day 5 Slot 2"],
-      //   ["Day 5 Slot 3"],
-      //   ["Day 5 Slot 4"],
-      //   ["Day 5 Slot 5"]
-      // ];
-      let json = cmd.ExportExcel();
-      let workbook = XLSX.utils.book_new();
-      let sheet = XLSX.utils.aoa_to_sheet(json);
-      XLSX.utils.book_append_sheet(workbook, sheet, "Data");
-      XLSX.writeFile(workbook, "export-data.xlsx");
-      // console.log(workbook);
-      return EditMode;  // nextState
+      lookup.EditElements().forEach(effect.Hide);
+      return IdleModeCardSelected;  // nextState
     },
   );
   EditModeCardSelected.setEventHandler(Click.card,
@@ -409,14 +390,13 @@ export const initStateMachine = (context) => {
         cmd.SelectCard(null);
         return EditMode;  // nextState
       } else {
-      cmd.SelectCard(event.target);
+        cmd.SelectCard(event.target);
         return EditModeCardSelected;  // nextState
       }
     },
   );
   EditModeCardSelected.setEventHandler(Click.cell,
     (event) => {
-      // event.preventDefault();
       assert(elemIs.Cell, event.target);
       let card = lookup.ActiveCard();
       // User should not be able to block a cell when card is in it
@@ -426,79 +406,20 @@ export const initStateMachine = (context) => {
       return EditModeCardSelected;  // nextState
     },
   );
-  // EditModeCardSelected.setEventHandler(Click.dock,
-  //   (event) => {
-      // do nothing
-  //   },
-  // );
-  // EditModeCardSelected.setEventHandler(Click.bg,
-  //   (event) => {
-      // do nothing
-  //   },
-  // );
-  // EditModeCardSelected.setEventHandler(Hover.cell,
-  //   (event) => {
-  //     // Data updates
-  //     let card = lookup.ActiveCard();
-  //     let prevCell = context.hoverCell;
-  //     let thisCell = Cell(event.target.id);
-  //     context.hoverCell = thisCell;
-
-  //     // Style updates
-  //     if (thisCell.isBlocking(card.id)) { void(0); }
-  //     else if (thisCell.id !== prevCell.id) { thisCell._style("hover"); }
-  //     prevCell._destyle("hover");
-  //     return EditModeCardSelected;
-  //   },
-  // );
-  EditModeCardSelected.setEventHandler(Click.rowAdd,
+  EditModeCardSelected.setEventHandler(Click.bg,
     (event) => {
-      cmd.AddRow();
-      return EditModeCardSelected;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.rowRemove,
-    (event) => {
-      assert(elemIs.Row, event.target);
-      cmd.RemoveRow(event.target);
-      return EditModeCardSelected;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.columnAdd,
-    (event) => {
-      cmd.AddColumn();
-      return EditModeCardSelected;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.columnRemove,
-    (event) => {
-      assert(elemIs.ColHead, event.target);
-      cmd.RemoveColumn(eventtarget);
-      return EditModeCardSelected;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.cardAdd,
-    (event) => {
-      cmd.AddCard();
-      return EditModeCardSelected;  // nextState
-    },
-  );
-  EditModeCardSelected.setEventHandler(Click.cardRemove,
-    (event) => {
-      assert(elemIs.Card, event.target);
       cmd.SelectCard(null);
-      cmd.RemoveCard(event.target);
-      return EditModeCardSelected;  // nextState
+      return EditMode;  // nextState
     },
   );
-  EditModeCardSelected.setEventHandler(Toggle.edit,
+  EditModeCardSelected.setEventHandler(Click.dock,
     (event) => {
-      lookup.EditElements().forEach(effect.Hide);
-      return IdleModeCardSelected;  // nextState
+      cmd.SelectCard(null);
+      return EditMode;  // nextState
     },
   );
 
-
+  initAutosave(context);
 
   INITSTATE.receive(context);
   return INITSTATE;
