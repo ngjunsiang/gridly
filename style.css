@@ -322,7 +322,9 @@ input.head-name:focus { border-color: var(--accent); background: var(--panel); }
   color: var(--muted);
 }
 #workspace th button:hover { color: var(--danger); border-color: var(--danger); }
-button.remove-card, th button.remove-row, th button.remove-column,
+#workspace button.remove-card,
+#workspace th button.remove-row,
+#workspace th button.remove-column,
 board-schema button.remove-attribute {
   color: var(--danger);
   border-color: #fecaca;
@@ -331,8 +333,10 @@ board-schema button.remove-attribute {
   justify-content: center;
   padding: 2px 6px;
 }
-button.remove-card:hover, th button.remove-row:hover,
-th button.remove-column:hover, board-schema button.remove-attribute:hover {
+#workspace button.remove-card:hover,
+#workspace th button.remove-row:hover,
+#workspace th button.remove-column:hover,
+board-schema button.remove-attribute:hover {
   background: var(--danger-soft);
   border-color: var(--danger);
   color: var(--danger);
