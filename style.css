@@ -250,6 +250,8 @@ board-help p { margin: 2px 0; }
   background: var(--panel);
   border-collapse: collapse;
   border: 1px solid var(--line);
+  width: 100%;
+  table-layout: fixed;  /* columns fill the frame; no intrinsic-width inflation */
 }
 #workspace td, #workspace th {
   border: 1px solid var(--line);
@@ -260,7 +262,7 @@ board-help p { margin: 2px 0; }
 }
 #workspace th.column-head { min-width: 120px; }
 #workspace th.row-head, #workspace th.column-head { background: #f3f4f6; }
-#workspace .corner { min-width: 120px; border: none; background: transparent; }
+#workspace .corner { width: 130px; min-width: 120px; border: none; background: transparent; }
 
 /* header labels: quiet inputs that read as text */
 .head-wrap {
@@ -269,7 +271,7 @@ board-help p { margin: 2px 0; }
   gap: 2px;
   width: 100%;
 }
-.head-wrap input.head-name { flex: 1; min-width: 0; width: auto; }
+.head-wrap input.head-name { flex: 1 1 0; min-width: 0; width: 0; }
 input.head-name {
   width: 92%;
   border-color: transparent;
