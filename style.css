@@ -113,7 +113,7 @@ board-app[data-mode="scheduling"] .mode-knob { transform: translateX(100%); }
 .mode-label:hover { color: var(--ink); }
 board-app[data-mode="edit"] .mode-label[data-mode="edit"],
 board-app[data-mode="scheduling"] .mode-label[data-mode="scheduling"] {
-  color: var(--ink);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -190,14 +190,13 @@ board-help p { margin: 2px 0; }
   margin: 6px 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--ok);
   border-radius: var(--radius-sm);
   text-align: center;
   padding: 6px 8px;
   font-size: 13px;
   transition: box-shadow .12s ease, border-color .12s ease;
 }
-.card:hover { box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+.card:hover { border-color: #d1d5db; box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
 .card:active { cursor: grabbing; }
 .card.dragging { opacity: .45; }
 .card.select {
@@ -243,6 +242,7 @@ board-help p { margin: 2px 0; }
   font-size: 13px;
 }
 #workspace th.column-head { min-width: 120px; }
+#workspace th.row-head, #workspace th.column-head { background: #f3f4f6; }
 #workspace .corner { min-width: 120px; border: none; background: transparent; }
 
 /* header labels: quiet inputs that read as text */
@@ -277,8 +277,8 @@ button.add-row:hover, button.add-column:hover { color: var(--ok); border-color: 
 .cell.drag-over-invalid { background: var(--danger-soft) !important; outline: 2px dashed var(--danger); }
 .cell.block {
   background: repeating-linear-gradient(45deg,
-    var(--danger-soft), var(--danger-soft) 4px,
-    #fecaca 4px, #fecaca 8px);
+    #fee2e2, #fee2e2 4px,
+    #fca5a5 4px, #fca5a5 8px);
 }
 
 /* ---------- side panel ---------- */
@@ -296,7 +296,14 @@ board-schema .schema-row {
   gap: 8px;
   margin: 6px 0;
 }
-board-schema input.attr-name { flex: 1; font-size: 13px; }
+board-schema input.attr-name {
+  flex: 1;
+  font-size: 13px;
+  border-color: transparent;
+  background: #f3f4f6;
+}
+board-schema input.attr-name:hover { border-color: var(--line); }
+board-schema input.attr-name:focus { border-color: var(--accent); background: var(--panel); }
 board-schema .schema-list:empty::after {
   content: "No attributes yet — every card gets a field for each one.";
   display: block;
@@ -315,6 +322,16 @@ board-constraints dl:empty::after {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* card field labels: left-aligned, quiet */
+board-card editable-field label {
+  display: block;
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 4px 0 2px;
+}
+board-card editable-field input { width: 100%; font-size: 12px; }
 
 /* ---------- misc ---------- */
 .hidden { display: none; }
