@@ -400,6 +400,54 @@ export const initStateMachine = (context) => {
     }
   });
 
+  // --- Replace hint in the status bar ---------------------------------
+  // While pointing (or dragging) at an occupied cell with a card
+  // selected, the help bar names the card that will be replaced.
+  const restoreHelp = () => {
+    if (!context.__hoverHelp) { return; }
+    context.__hoverHelp = false;
+    if (context.__state) {
+      component.Help().update(currentHelpContents(context, context.__state.name));
+    }
+  };
+  const occupantUnderPointer = (event) => {
+    const cell = event.target.closest?.(".drop.cell");
+    if (!cell || !lookup.ActiveCard()) { return null; }
+    const occupant = cell.querySelector("board-card");
+    return (occupant && occupant !== lookup.ActiveCard()) ? occupant.id : null;
+  };
+  context.addEventListener("mouseover", (event) => {
+    const occupant = occupantUnderPointer(event);
+    if (occupant) {
+      context.__hoverHelp = true;
+      component.Help().update(
+        [`Click to replace "${occupant}" — it will return to the Dock.`]
+      );
+    } else {
+      restoreHelp();
+    }
+  });
+  context.addEventListener("mouseout", (event) => {
+    // Moving between children of the same cell must not flicker
+    const cell = event.target.closest?.(".drop.cell");
+    if (cell && event.relatedTarget && cell.contains(event.relatedTarget)) {
+      return;
+    }
+    restoreHelp();
+  });
+  context.addEventListener("dragover", (event) => {
+    const occupant = occupantUnderPointer(event);
+    if (occupant && !context.__hoverHelp) {
+      context.__hoverHelp = true;
+      component.Help().update(
+        [`Drop to replace "${occupant}" — it will return to the Dock.`]
+      );
+    }
+  });
+  ["drop", "dragend", "dragleave"].forEach(type =>
+    context.addEventListener(type, restoreHelp)
+  );
+
   INITSTATE.receive(context);
   return INITSTATE;
 };

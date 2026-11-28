@@ -20,26 +20,30 @@ class DropCell extends HTMLTableCellElement {
       event.stopPropagation();
       this.dispatchEvent(Click.block);
     };
-    // Drag & drop: live valid/invalid feedback, then reuse the FSM
-    // click-cell flow on drop (blocked rejection, swaps, autosave)
+    // Drag & drop: live feedback (green = place, orange = replace,
+    // red = blocked), then reuse the FSM click-cell flow on drop
+    // (blocked rejection, swaps, autosave)
     this.ondragover = (event) => {
       event.preventDefault();
-      event.dataTransfer.dropEffect = this.isDropAllowed() ? "move" : "none";
-      this.classList.add(
-        this.isDropAllowed() ? "drag-over-valid" : "drag-over-invalid"
-      );
+      const allowed = this.isDropAllowed();
+      const replacing = this.replaceTarget();
+      event.dataTransfer.dropEffect = allowed ? "move" : "none";
+      this.classList.toggle("drag-over-valid", allowed && !replacing);
+      this.classList.toggle("drag-over-replace", allowed && !!replacing);
+      this.classList.toggle("drag-over-invalid", !allowed);
     };
-    this.ondragleave = () => {
-      this.classList.remove("drag-over-valid", "drag-over-invalid");
-    };
+    this.ondragleave = () => this.clearDragClasses();
     this.ondrop = (event) => {
       event.preventDefault();
-      this.classList.remove("drag-over-valid", "drag-over-invalid");
+      this.clearDragClasses();
       const board = this.closest("board-app");
       if (board && board.activeCard) {
         this.dispatchEvent(Click.cell);
       }
     };
+  }
+  clearDragClasses() {
+    this.classList.remove("drag-over-valid", "drag-over-invalid", "drag-over-replace");
   }
   isDropAllowed() {
     const board = this.closest("board-app");
@@ -48,6 +52,14 @@ class DropCell extends HTMLTableCellElement {
     const constraints = board.querySelector("board-constraints");
     if (!constraints) { return true; }
     return !constraints.contains({ card: card, cell: this });
+  }
+  replaceTarget() {
+    // The card that would be replaced by a drop here, if any
+    const board = this.closest("board-app");
+    const card = board && board.activeCard;
+    if (!card) { return null; }
+    const occupant = this.querySelector("board-card");
+    return (occupant && occupant !== card) ? occupant : null;
   }
   get id() { return `Row "${this.parentRow.id}", Column "${this.parentColumn.id}"`; }
   get rowId() { return this.parentRow.id; }
