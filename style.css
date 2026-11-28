@@ -1,0 +1,193 @@
+body{
+	font-family: arial;
+	margin: 0px; /* for IE6 / IE7 */
+}
+
+/* drag container */
+#app {
+	margin: auto;
+	width: 1280px;
+}
+/* container for the dock */
+puzzle-dock {
+    width: 180px;
+    float: left;
+    margin-right: 20px;
+}
+
+puzzle-dock #dock-scroll {
+  overflow: auto;
+  height: 960px;
+}
+
+puzzle-dock #dock-footer {
+  display: flex;
+  justify-content: center;
+}
+
+puzzle-dock #dock-footer .center {
+  margin: 0;
+}
+
+puzzle-help div {
+  height: 150px;
+}
+
+/* container for the main table and message line below */
+#app #grid-frame {
+    width: auto;
+    padding-left: auto;
+    padding-right: 0px;
+    /* align div to the right */
+    /* margin-left: auto; */
+}
+
+/* drag objects (DIV inside table cells) */
+.card {
+  display: block;
+	cursor: grab;
+	margin: auto;
+	z-index: 10;
+	background-color: white;
+	text-align: center;
+	font-size: 10pt; /* needed for cloned object */
+	opacity: 0.7;
+	filter: alpha(opacity=70);
+	/* without width, IE6/7 will not apply filter/opacity to the element ?! */
+	width: 150px;
+	height: 50px;
+	line-height: 20px;
+}
+.card.select{
+  background-color: purple;
+}
+/* tables */
+div#drag-outside table, div#grid table {
+	background-color: #fff;
+	border-collapse: collapse;
+}
+		/* timetable */
+		div#drag #table2 {
+			/* align table to the right */
+			margin-left: auto;
+		}
+
+div#drag-outside th.column-head {
+  min-width: 100px;
+}
+
+/* blank cells (upper left corner) */
+div#drag-outside .blank {
+  min-width: 50px;
+	background-color: white;
+}
+
+/* table cells */
+div#drag-outside td, div#grid td {
+	border-style: solid;
+	border-width: 1px;
+	border-color: white;
+	height: 32px;
+	text-align: center;
+	font-size: 10pt;
+	padding: 2px;
+}
+		/* overwrite border settings for left tables */
+		/* set all borders to 0px except border-bottom */
+		div#drag-outside #table1 td{
+			border-width: 0px 0px 1px 0px;
+		}
+
+
+/* green objects */
+.green {
+	border: 2px solid #499B33;
+}
+
+
+/* background color for lunch */
+.lunch {
+	color: #665;
+	background-color: #f8eeee;
+}
+
+
+/* trash cell */
+.trash {
+	color: white;
+	background-color: #6386BD;
+}
+
+
+/* message line */
+#message{
+	color: white;
+	background-color: #aaa;
+	text-align: center;
+	margin-top: 10px;
+}
+
+
+/* dark cells (first column and table header) */
+.dark{
+	color: #444;
+	background-color: #e0e0e0;
+}
+
+.button_container{
+	padding-top: 10px;
+	text-align: right;
+}
+
+		/* "Save" button */
+		.button_container input{
+			background-color: #6A93D4;
+			color: white; 
+			border-width: 1px;
+			width: 40px;
+			padding: 0px;
+		}
+
+
+/* append here cloned object before placing to the target table cell */
+#obj_new{
+	height: 32px;
+	width: 100px;
+}
+
+.card[draggable="true"] {
+  cursor: grabbing;
+}
+
+.card.dragging {
+  opacity: .5;
+  transform: scale(.8);
+}
+
+.cell {
+	background-color: #eee;
+  transition: all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+}
+
+/* .drop:hover {
+  background-color: blue;
+} */
+
+.cell.replace {
+  background-color: orange;
+}
+
+.cell.block {
+  background-color: red;
+}
+
+.hidden {
+  display: none;
+}
+
+/* remove pointer-events from the cards */
+/* This will let the column receive all events, */
+/* even if we drag the card over another card */
+.cell.drop article {
+  pointer-events: none;
+}
