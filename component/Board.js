@@ -47,6 +47,8 @@ class Board extends HTMLElement {
     normalize(this);
     // Clicks that hit nothing else deselect / no-op via Click.bg
     replaceEvent(this.querySelector("#drag-outside"), "onclick", this, Click.bg);
+    // Tell listeners (e.g. the FSM help sync) the board was rebuilt
+    this.dispatchEvent(new Event("board-reset"));
   }
   get attributes() { return this.__attributes ?? []; }
   set attributes(list) {

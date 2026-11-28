@@ -20,7 +20,7 @@ class Text extends HTMLElement {
     let contents = textArray.map(text => `<p>${text}</p>`).join('');
     this.querySelector("div#user-help").innerHTML = contents;
   }
-  template(contents) {
+  template(contents="") {
     return `<div id="user-help">${contents}</div>`;
   }
 }
@@ -67,7 +67,9 @@ class FieldList extends HTMLDetailsElement {
     super();
     this.innerHTML += `<style>${this.css()}</style>`;
     this.innerHTML += `<summary>Fields</summary>`;
-    // Cards created inside a board pick up its attribute schema
+    // Cards created inside a connected board pick up its attribute
+    // schema. (Cards built via new Card() are upgraded while still
+    // disconnected — command.js applies the schema after docking.)
     const board = this.closest("board-app");
     if (board && board.attributes) { this.setSchema(board.attributes); }
   }

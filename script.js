@@ -58,9 +58,12 @@ function boot() {
     (data.columns && data.columns.length > 0) ||
     (data.cards && data.cards.length > 0)
   );
-  if (hasContent) {
-    console.log("gridly: restoring saved board");
-    importBoardJSON(app, data);
+  if (data) {
+    if (hasContent) {
+      console.log("gridly: restoring saved board");
+      importBoardJSON(app, data);
+    }
+    // else: saved empty board (user cleared it) — keep it empty
   } else {
     console.log("gridly: loading demo board");
     importBoardJSON(app, demoData);

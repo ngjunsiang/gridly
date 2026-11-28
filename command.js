@@ -262,7 +262,16 @@ const initCommand = (context) => {
     AddCard: function(newId) {
       newId = newId ? newId : window.prompt("Enter label for new card", settings.PLACEHOLDER);
       if (!newId) { return null; }  // prompt cancelled
+      if (lookup.AllCards().some(card => card.id === newId)) {
+        window.alert(`A card labelled "${newId}" already exists.`);
+        return null;
+      }
       component.Dock().insertCard(newId);
+      const card = lookup.CardFromId(newId);
+      // Cards upgrade while disconnected, so the schema must be
+      // applied here (FieldList's own constructor sync can't see
+      // the board at construction time)
+      if (card) { card.fieldList.setSchema([...(context.attributes ?? [])]); }
       return newId;
     },
 
@@ -296,6 +305,10 @@ const initCommand = (context) => {
     },
 
     AddRow: function(newId) {
+      if (newId && lookup.AllRows().some(th => th.id === newId)) {
+        window.alert(`A row labelled "${newId}" already exists.`);
+        return null;
+      }
       return component.Grid().insertRow(-1, newId);
     },
 
@@ -332,6 +345,10 @@ const initCommand = (context) => {
     },
 
     AddColumn: function(newId) {
+      if (newId && lookup.AllColumns().some(th => th.id === newId)) {
+        window.alert(`A column labelled "${newId}" already exists.`);
+        return null;
+      }
       return component.Grid().insertColumn(-1, newId);
     },
 

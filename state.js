@@ -123,6 +123,7 @@ function State(stateName) {
   this.receive = (context) => {
     // console.log(`[StateMachine] Entering ${this.name}`);
     this.context = context;
+    context.__state = this;  // current state, for reset sync
     try {
       registerStateHandlers(
         context,
@@ -420,6 +421,16 @@ export const initStateMachine = (context) => {
   );
 
   initAutosave(context);
+
+  // Board resets (import / clear) rebuild the help element;
+  // re-sync it with the current state's help contents.
+  context.addEventListener("board-reset", () => {
+    const freshComponent = initComponent(context);
+    const help = freshComponent.Help();
+    if (help && context.__state) {
+      help.update(helpContents[context.__state.name]);
+    }
+  });
 
   INITSTATE.receive(context);
   return INITSTATE;

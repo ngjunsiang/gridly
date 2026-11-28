@@ -157,7 +157,13 @@ class Grid extends HTMLTableElement {
     newId = newId ? newId : window.prompt("Enter label for new row", settings.PLACEHOLDER);
     if (!newId) { return null; }  // prompt cancelled
     // insert into grid
-    this.body.insertBefore(new Row(newId), null);
+    const row = new Row(newId);
+    this.body.insertBefore(row, null);
+    // add cells for each existing column (header row = toggle td,
+    // column headers ..., new-column td)
+    Array.from(this.headerRow.cells).slice(1, -1).forEach(
+      () => row.appendChild(new DropCell())
+    );
     return newId;
   }
   insertColumn(index = -1, newId) {

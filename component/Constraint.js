@@ -16,7 +16,14 @@ class CardRule extends HTMLElement {
     this.refresh();
   }
   refresh() {
-    this.innerHTML = `<span class="rule-card-name">${this.card.id}</span>`;
+    // Update only the name span — the dd (cell rule) children must stay
+    let span = this.querySelector(".rule-card-name");
+    if (!span) {
+      span = document.createElement("span");
+      span.className = "rule-card-name";
+      this.insertBefore(span, this.firstChild);
+    }
+    span.textContent = this.card.id;
   }
   add(cellNode) {
     let cellRule = Array.from(this.childNodes).find(
