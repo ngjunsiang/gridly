@@ -21,6 +21,12 @@
 
 /* ---------- base ---------- */
 * { box-sizing: border-box; }
+board-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+#workspace { flex: 1; }
 body {
   margin: 0;
   font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
@@ -143,7 +149,11 @@ board-help {
   color: #1e40af;
   font-size: 13px;
   line-height: 1.45;
-  border-bottom: 1px solid #bfdbfe;
+  border-top: 1px solid #bfdbfe;
+  /* stable height: 2 text lines + padding, so help changes
+     never reflow the page */
+  min-height: calc(2 * 1.45em + 16px);
+  box-sizing: content-box;
 }
 board-help p { margin: 2px 0; }
 
@@ -229,6 +239,13 @@ board-help p { margin: 2px 0; }
 
 /* ---------- grid ---------- */
 #grid-frame { overflow-x: auto; }
+.grid-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0 2px;
+  height: 42px;  /* constant: buttons are visibility-gated, not removed */
+  align-items: flex-start;
+}
 #workspace table {
   background: var(--panel);
   border-collapse: collapse;
@@ -246,6 +263,13 @@ board-help p { margin: 2px 0; }
 #workspace .corner { min-width: 120px; border: none; background: transparent; }
 
 /* header labels: quiet inputs that read as text */
+.head-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+.head-wrap input.head-name { flex: 1; min-width: 0; width: auto; }
 input.head-name {
   width: 92%;
   border-color: transparent;
@@ -336,7 +360,10 @@ board-card editable-field input { width: 100%; font-size: 12px; }
 /* ---------- misc ---------- */
 .hidden { display: none; }
 
-/* structural edit controls only exist in Edit mode */
-board-app[data-mode="scheduling"] .edit-mode { display: none !important; }
+/* structural edit controls keep their box in both modes
+   (visibility, not display) so mode switches never shift layout */
+board-app[data-mode="scheduling"] .edit-mode { visibility: hidden !important; }
+/* toolbar content width changes don't move anything below it */
+board-app[data-mode="scheduling"] #toolbar .edit-mode { display: none !important; }
 
 button.add-row, button.add-column, button.add-attribute { white-space: nowrap; }

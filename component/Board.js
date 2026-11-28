@@ -49,6 +49,15 @@ class Board extends HTMLElement {
     this.querySelectorAll(".mode-label").forEach(btn => {
       btn.addEventListener("click", () => this.setMode(btn.dataset.mode));
     });
+    // Wire the grid actions bar (+ Row / + Column)
+    replaceEvent(
+      this.querySelector("button.add-row"), "onclick",
+      this.querySelector(".grid-actions"), Click.rowAdd,
+    );
+    replaceEvent(
+      this.querySelector("button.add-column"), "onclick",
+      this.querySelector(".grid-actions"), Click.columnAdd,
+    );
     // Clicks that hit nothing else deselect / no-op via Click.bg
     replaceEvent(this.querySelector("#workspace"), "onclick", this, Click.bg);
     // Tell listeners (e.g. the FSM help sync) the board was rebuilt
@@ -99,7 +108,6 @@ class Board extends HTMLElement {
       </nav>
       <board-data></board-data>
     </header>
-    <board-help></board-help>
     <div id="workspace">
       <div id="dock-column">
         <board-dock></board-dock>
@@ -107,6 +115,10 @@ class Board extends HTMLElement {
       <div id="grid-frame">
         <table is="board-grid">
         </table>
+        <div class="grid-actions edit-mode">
+          <button type="button" class="add-row" title="Add a row">+ Row</button>
+          <button type="button" class="add-column" title="Add a column">+ Column</button>
+        </div>
       </div>
       <aside id="side-panel">
         <board-schema></board-schema>
@@ -114,6 +126,7 @@ class Board extends HTMLElement {
       </aside>
       <div id="obj_new" style="height: 1px; width: 1px;"></div>
     </div>
+    <board-help></board-help>
   `}
 }
 
