@@ -76,8 +76,10 @@ class RowHeader extends HTMLTableCellElement {
     super();
     this.classList.add("mark", "dark", "row-head");
     this.innerHTML = `
-      <input is="editable-text" class="head-name" title="Rename row" />
-      <button class="remove-row edit-mode" title="Remove this row">−</button>
+      <span class="head-wrap">
+        <input is="editable-text" class="head-name" title="Rename row" />
+        <button class="remove-row edit-mode" title="Remove this row">−</button>
+      </span>
     `;
     const input = this.querySelector("input.head-name");
     input.value = this.getAttribute("id") ?? "";
@@ -108,8 +110,10 @@ class ColumnHeader extends HTMLTableCellElement {
     super();
     this.classList.add("mark", "dark", "column-head");
     this.innerHTML = `
-      <input is="editable-text" class="head-name" title="Rename column" />
-      <button class="remove-column edit-mode" title="Remove this column">−</button>
+      <span class="head-wrap">
+        <input is="editable-text" class="head-name" title="Rename column" />
+        <button class="remove-column edit-mode" title="Remove this column">−</button>
+      </span>
     `;
     if (newId) { this.id = newId; }
     const input = this.querySelector("input.head-name");
@@ -155,30 +159,10 @@ class Grid extends HTMLTableElement {
     this.tHead.innerHTML = `
       <tr id="header-row">
         <td class="mark blank corner"></td>
-        <td id="new-column" class="mark blank edit-mode">
-          <button class="add-column" title="Add a column">+ Column</button>
-        </td>
       </tr>
     `;
     this.headerRow = this.tHead.querySelector("tr#header-row");
-    replaceEvent(
-      this.headerRow.querySelector("button.add-column"),
-      "onclick", this.headerRow.querySelector("td.edit-mode"), Click.columnAdd
-    );
     this.body = this.createTBody();
-    this.createTFoot();
-    this.tFoot.innerHTML = `
-      <tr id="footer-row" class="edit-mode">
-        <td id="new-row" class="mark blank edit-mode">
-          <button class="add-row" title="Add a row">+ Row</button>
-        </td>
-      </tr>
-    `;
-    this.footerRow = this.tFoot.querySelector("tr#footer-row");
-    replaceEvent(
-      this.footerRow.querySelector("button.add-row"), "onclick",
-      this.footerRow.querySelector("td.edit-mode"), Click.rowAdd
-    );
   }
   insertRow(index = -1, newId) {
     // create row
@@ -187,9 +171,9 @@ class Grid extends HTMLTableElement {
     // insert into grid
     const row = new Row(newId);
     this.body.insertBefore(row, null);
-    // add cells for each existing column (header row = corner td,
-    // column headers ..., new-column td)
-    Array.from(this.headerRow.cells).slice(1, -1).forEach(
+    // add cells for each existing column (header row = corner td +
+    // column headers)
+    Array.from(this.headerRow.cells).slice(1).forEach(
       () => row.appendChild(new DropCell())
     );
     return newId;
@@ -198,8 +182,8 @@ class Grid extends HTMLTableElement {
     newId = newId ? newId : window.prompt("Enter label for new column", settings.PLACEHOLDER);
     if (!newId) { return null; }  // prompt cancelled
     let th = new ColumnHeader(newId);
-    // insert header into header row
-    this.headerRow.insertBefore(th, this.headerRow.lastElementChild);
+    // append header into header row
+    this.headerRow.insertBefore(th, null);
     // add cells for each row
     Array.from(this.body.rows).forEach(
       tr => tr.appendChild(new DropCell())

@@ -36,9 +36,8 @@ export const helpContents = Object.freeze({
   },
   edit: {
     Idle: [
-      "Rename any row, column, or card by editing its label. Use the + buttons to add rows, columns, and cards.",
-      "Add card attributes in the side panel; every card gets a field for each one.",
-      "Switch to Placement to put cards on the grid.",
+      "Rename any label; use + Row, + Column, and + Card to add them.",
+      "Add attributes in the side panel; switch to Placement to place cards.",
     ],
     CardSelected: [
       "Rename labels with the inputs. Right-click a cell to block or unblock it for the selected card.",
