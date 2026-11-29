@@ -1,12 +1,12 @@
 /* enable strict mode */
 "use strict";
 
-import { Click, Toggle, Update } from "./event.js";
+import { Click, Update } from "./event.js";
 
-import { settings, helpContents } from './config.js';
+import { helpContents } from './config.js';
 
 import {
-  initIs, initEffect, initComponent, initLookup, initCommand,
+  IS, initComponent, initLookup, initCommand,
   exportBoardJSON, importBoardJSON, initAutosave,
 } from './command.js';
 
@@ -20,9 +20,8 @@ function logEvent(thisState, event, nextState) {
     return `[${thisState.name}]: <${event.type}> target (${targetstr}) --> [${nextState.name}]`
   }
   // LOGGING
-  const elemIs = initIs();
   let target = event.target;
-  if (elemIs.Cell(target)) {
+  if (IS.Cell(target)) {
     console.log(format(`
       row="${target.rowId}", col="${target.colId}"
     `.trim()));
@@ -133,9 +132,10 @@ function State(stateName) {
     this.afterReceive();
   };
   this.afterReceive = () => {
-    const component = initComponent(this.context);
-    const help = component.Help();
-    if (help) { help.update(currentHelpContents(this.context, this.name)); }
+    // Help re-sync on every transition. The single implementation is
+    // installed on the context by initStateMachine (syncHelp) —
+    // every help writer routes through it.
+    this.context.__syncHelp?.();
   }
 };
 
@@ -156,11 +156,24 @@ const currentHelpContents = (context, stateName) => {
 
 export const initStateMachine = (context) => {
   // HELPERS
-  const elemIs = initIs();
-  const effect = initEffect();
+  const elemIs = IS;
   const component = initComponent(context);
   const lookup = initLookup(component, context);
   const cmd = initCommand(context);
+
+  /**
+   * The single help-bar writer: shows the standard help for the
+   * current mode + state. flashHint, the replace-hover restore, the
+   * mode-change listener, the board-reset listener and the FSM's own
+   * afterReceive all end here, so they can never drift apart.
+   */
+  const syncHelp = () => {
+    const help = component.Help();
+    if (help && context.__state) {
+      help.update(currentHelpContents(context, context.__state.name));
+    }
+  };
+  context.__syncHelp = syncHelp;
 
   // Transient hint shown in the help bar (restored automatically).
   // Deferred to a macrotask so the handler's own same-state
@@ -173,11 +186,7 @@ export const initStateMachine = (context) => {
       const help = component.Help();
       if (!help) { return; }
       help.update([message]);
-      hintTimer = setTimeout(() => {
-        if (context.__state) {
-          help.update(currentHelpContents(context, context.__state.name));
-        }
-      }, 3000);
+      hintTimer = setTimeout(syncHelp, 3000);
     }, 0);
   };
 
@@ -374,12 +383,7 @@ export const initStateMachine = (context) => {
 
   // Mode switching is board state (CSS), not a FSM transition — but
   // the help bar follows the mode.
-  context.addEventListener("update-mode", () => {
-    const help = component.Help();
-    if (help && context.__state) {
-      help.update(currentHelpContents(context, context.__state.name));
-    }
-  });
+  context.addEventListener("update-mode", syncHelp);
 
   initAutosave(context);
 
@@ -392,13 +396,7 @@ export const initStateMachine = (context) => {
 
   // Board resets (import / clear) rebuild the help element;
   // re-sync it with the current state's help contents.
-  context.addEventListener("board-reset", () => {
-    const freshComponent = initComponent(context);
-    const help = freshComponent.Help();
-    if (help && context.__state) {
-      help.update(currentHelpContents(context, context.__state.name));
-    }
-  });
+  context.addEventListener("board-reset", syncHelp);
 
   // --- Replace hint in the status bar ---------------------------------
   // While pointing (or dragging) at an occupied cell with a card
@@ -406,9 +404,7 @@ export const initStateMachine = (context) => {
   const restoreHelp = () => {
     if (!context.__hoverHelp) { return; }
     context.__hoverHelp = false;
-    if (context.__state) {
-      component.Help().update(currentHelpContents(context, context.__state.name));
-    }
+    syncHelp();
   };
   const occupantUnderPointer = (event) => {
     const cell = event.target.closest?.(".drop.cell");

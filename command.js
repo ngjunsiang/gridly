@@ -4,37 +4,27 @@
 import { settings } from './config.js';
 
 /**
- * Ises are standalone functions that check whether an element is
- * a particular type.
+ * Standalone element checks — pure and context-free, so they are
+ * module singletons instead of per-call factories.
  */
-const initIs = () => {
-  return Object.freeze({
-    Card: elem => elem.classList.contains("card"),
-    Cell: elem => elem.classList.contains("cell"),
-    Row: elem => elem.tagName === "TR",
-    RowHead: elem => elem.classList.contains("row-head"),
-    ColHead: elem => elem.classList.contains("column-head"),
-    Dock: elem => elem.classList.contains("dock"),
-    Droppable: elem => elem.classList.contains("drop"),
-    Blocked: elem => elem.classList.contains("block"),
-    Occupied: elem => elem.childNodes.length > 0,
-  });
-};
+const IS = Object.freeze({
+  Card: elem => elem.classList.contains("card"),
+  Cell: elem => elem.classList.contains("cell"),
+  RowHead: elem => elem.classList.contains("row-head"),
+  ColHead: elem => elem.classList.contains("column-head"),
+  Blocked: elem => elem.classList.contains("block"),
+  Occupied: elem => elem.querySelector("board-card") !== null,
+});
 
 /**
- * Effects are standalone functions that only affect the component
- * that is passed in arguments.
+ * Standalone single-element effects (pure, context-free).
  */
-const initEffect = () => {
-  return Object.freeze({
-    Select: card => card.classList.add('select'),
-    Deselect: card => card.classList.remove('select'),
-    Block: cell => cell.classList.add('block'),
-    Unblock: cell => cell.classList.remove('block'),
-    Hide: elem => elem.classList.add('hidden'),
-    Unhide: elem => elem.classList.remove('hidden'),
-  });
-};
+const EFFECT = Object.freeze({
+  Select: card => card.classList.add("select"),
+  Deselect: card => card.classList.remove("select"),
+  Block: cell => cell.classList.add("block"),
+  Unblock: cell => cell.classList.remove("block"),
+});
 
 /**
  * Components are helper functions for retrieving main app components.
@@ -55,19 +45,18 @@ const initComponent = (context) => {
  * Lookup functions should not apply any effects.
  * They iterate instead of building selectors from user-defined
  * labels, so labels may safely contain quotes.
+ *
+ * The canonical collections are the Board getters (rows / columns /
+ * cards); lookups delegate to them so there is a single source of
+ * truth for "what is on the board".
  */
 const initLookup = (component) => {
   return Object.freeze({
     ActiveCard: () => component.Root().activeCard,
-    CardFromId: (id) => Array.from(component.Root().querySelectorAll(".card"))
-      .find(card => card.id === id),
-    RowFromId: (id) => Array.from(component.Root().querySelectorAll("th.row-head"))
-      .find(th => th.id === id),
-    ColFromId: (id) => Array.from(component.Root().querySelectorAll("th.column-head"))
-      .find(th => th.id === id),
-    AllCards: () => Array.from(component.Root().querySelectorAll(".card")),
-    AllRows: () => Array.from(component.Root().querySelectorAll("th.row-head")),
-    AllColumns: () => Array.from(component.Root().querySelectorAll("th.column-head")),
+    AllCards: () => component.Root().cards,
+    RowIds: () => component.Root().rows,
+    ColIds: () => component.Root().columns,
+    CardFromId: (id) => component.Root().cards.find(card => card.id === id),
     CellFromRowCol: (rowId, colId) => {
       let grid = component.Grid();
       if (!grid) { return undefined; }
@@ -81,25 +70,38 @@ const initLookup = (component) => {
       return component.Constraint().query({card: card})
       .map(cardAndCell => cardAndCell[1]);
     },
-    EditElements: () => Array.from(
-      component.Root().querySelectorAll(".edit-mode")
-    ),
-    NearestDrop: (card) => card.closest('.drop'),
   });
 };
 
 /**
  * Serialises the whole board (same shape as the JSON export).
+ * Collections come from the Board getters — the canonical source.
  */
 const exportBoardJSON = (context) => {
   const constraints = context.querySelector("board-constraints");
   return {
     attributes: [...(context.attributes ?? [])],
-    rows: Array.from(context.querySelectorAll("th.row-head")).map(th => th.id),
-    columns: Array.from(context.querySelectorAll("th.column-head")).map(th => th.id),
-    cards: Array.from(context.querySelectorAll(".card")).map(card => card.json()),
+    rows: context.rows,
+    columns: context.columns,
+    cards: context.cards.map(card => card.json()),
     constraints: constraints ? constraints.json() : [],
   };
+};
+
+/**
+ * The single autosave implementation — used by the command wrapper
+ * (after every command) and by the update-text listener (plain text
+ * edits that bypass commands, e.g. card attribute values).
+ */
+const saveBoard = (context) => {
+  try {
+    localStorage.setItem(
+      settings.STORAGE_KEY,
+      JSON.stringify(exportBoardJSON(context)),
+    );
+  } catch (error) {
+    console.warn("gridly: autosave failed", error);
+  }
 };
 
 /**
@@ -111,7 +113,6 @@ const exportBoardJSON = (context) => {
 const importBoardJSON = (context, json) => {
   if (!json) { return; }
   const board = context;
-  const elemIs = initIs();
   const component = initComponent(board);
   const lookup = initLookup(component);
 
@@ -169,7 +170,7 @@ const importBoardJSON = (context, json) => {
     if (where.element === "cell" && where.row && where.column) {
       const cell = lookup.CellFromRowCol(where.row, where.column);
       if (cell) {
-        if (elemIs.Occupied(cell)) { cmd.EmptyCell(cell); }
+        if (IS.Occupied(cell)) { cmd.EmptyCell(cell); }
         cmd.MoveCard(card, cell);
       }
     }
@@ -203,6 +204,17 @@ const importBoardJSON = (context, json) => {
 };
 
 /**
+ * Returns cards in `cell` to the dock and drops the cell's
+ * constraints. The single implementation of "this cell is going
+ * away / being handed back" — used by EmptyCell (swap), RemoveRow
+ * and RemoveColumn.
+ */
+const evacuateCell = (cell, dock, constraint) => {
+  cell.querySelectorAll("board-card").forEach(card => dock.adopt(card));
+  constraint.remove({ cell: cell });
+};
+
+/**
  * Uses Command pattern to encapsulate actions
  * to be executed.
  * See https://www.dofactory.com/javascript/design-patterns/command
@@ -211,10 +223,34 @@ const importBoardJSON = (context, json) => {
  */
 
 const initCommand = (context) => {
-  const elemIs = initIs();
-  const effect = initEffect();
   const component = initComponent(context);
   const lookup = initLookup(component);
+
+  /**
+   * Shared rename guard: labels are structure, editable only in
+   * Edit mode.
+   */
+  const inEditMode = () => context.dataset.mode === "edit";
+
+  /**
+   * Shared label rename: trim, revert on empty/no-change, duplicate
+   * check with alert, then apply + refresh constraint captions.
+   * Used by RenameCard, RenameRow and RenameColumn.
+   */
+  const renameLabel = ({ input, currentId, otherIds, what, apply }) => {
+    const newId = input.value.trim();
+    if (!newId || newId === currentId) {
+      input.value = currentId;
+      return;
+    }
+    if (otherIds.includes(newId)) {
+      window.alert(`A ${what} labelled "${newId}" already exists.`);
+      input.value = currentId;
+      return;
+    }
+    apply(newId);
+    component.Constraint().refreshAll();
+  };
 
   const commands = {
 
@@ -228,15 +264,15 @@ const initCommand = (context) => {
       // See also: ToggleConstraint
       let activeCard = lookup.ActiveCard();
       if (activeCard) {
-        effect.Deselect(activeCard);
+        EFFECT.Deselect(activeCard);
         lookup.BlockedCells(activeCard).forEach(
-          cell => effect.Unblock(cell)
+          cell => EFFECT.Unblock(cell)
         );
       };
       if (card) {
-        effect.Select(card);
+        EFFECT.Select(card);
         lookup.BlockedCells(card).forEach(
-          cell => effect.Block(cell)
+          cell => EFFECT.Block(cell)
         );
       }
       component.Root().activeCard = card;
@@ -262,19 +298,16 @@ const initCommand = (context) => {
 
       if (constraint.contains(query)) {
         constraint.remove(query);
-        if (cardIsActive) effect.Unblock(query.cell);
+        if (cardIsActive) EFFECT.Unblock(query.cell);
       } else {
         constraint.add(query);
-        if (cardIsActive) effect.Block(query.cell);
+        if (cardIsActive) EFFECT.Block(query.cell);
       }
     },
 
     EmptyCell: function(cell) {
-      // See also: MoveCard
-      let dock = component.Dock();
-      Array.from(cell.childNodes)
-        .filter(node => node.nodeType === 1)
-        .forEach(card => dock.adopt(card));
+      // Hand the cell's occupant(s) back to the dock
+      evacuateCell(cell, component.Dock(), component.Constraint());
     },
 
     AddCard: function(newId) {
@@ -304,27 +337,20 @@ const initCommand = (context) => {
     },
 
     RenameCard: function(card) {
-      if (context.dataset.mode !== "edit") { return; }  // labels are structure
-      const input = card.querySelector("input.card-name");
-      const newId = input.value.trim();
-      if (!newId || newId === card.id) {
-        input.value = card.id;
-        return;
-      }
-      const isDuplicate = lookup.AllCards().some(
-        other => other !== card && other.id === newId
-      );
-      if (isDuplicate) {
-        window.alert(`A card labelled "${newId}" already exists.`);
-        input.value = card.id;
-        return;
-      }
-      card.id = newId;
-      component.Constraint().refreshAll();
+      if (!inEditMode()) { return; }
+      renameLabel({
+        input: card.querySelector("input.card-name"),
+        currentId: card.id,
+        otherIds: lookup.AllCards()
+          .filter(other => other !== card)
+          .map(other => other.id),
+        what: "card",
+        apply: (newId) => { card.id = newId; },
+      });
     },
 
     AddRow: function(newId) {
-      if (newId && lookup.AllRows().some(th => th.id === newId)) {
+      if (newId && lookup.RowIds().includes(newId)) {
         window.alert(`A row labelled "${newId}" already exists.`);
         return null;
       }
@@ -332,40 +358,27 @@ const initCommand = (context) => {
     },
 
     RenameRow: function(header) {
-      if (context.dataset.mode !== "edit") { return; }  // labels are structure
-      const input = header.querySelector("input.head-name");
-      const newId = input.value.trim();
-      if (!newId || newId === header.id) {
-        input.value = header.id;
-        return;
-      }
-      const isDuplicate = lookup.AllRows().some(
-        other => other !== header && other.id === newId
-      );
-      if (isDuplicate) {
-        window.alert(`A row labelled "${newId}" already exists.`);
-        input.value = header.id;
-        return;
-      }
-      header.closest("tr").id = newId;  // Row setter syncs th + input
-      component.Constraint().refreshAll();
+      if (!inEditMode()) { return; }
+      renameLabel({
+        input: header.querySelector("input.head-name"),
+        currentId: header.id,
+        otherIds: lookup.RowIds().filter(id => id !== header.id),
+        what: "row",
+        apply: (newId) => { header.closest("tr").id = newId; },  // Row setter syncs th + input
+      });
     },
 
     RemoveRow: function(target) {
       const row = target.closest("tr");
       if (!row || row.parentElement.tagName !== "TBODY") { return; }
-      // Return placed cards to the dock, then drop constraints
-      row.querySelectorAll("td .card").forEach(
-        card => component.Dock().adopt(card)
-      );
-      row.querySelectorAll("td").forEach(
-        cell => component.Constraint().remove({cell: cell})
+      Array.from(row.querySelectorAll("td")).forEach(
+        cell => evacuateCell(cell, component.Dock(), component.Constraint())
       );
       row.remove();
     },
 
     AddColumn: function(newId) {
-      if (newId && lookup.AllColumns().some(th => th.id === newId)) {
+      if (newId && lookup.ColIds().includes(newId)) {
         window.alert(`A column labelled "${newId}" already exists.`);
         return null;
       }
@@ -373,23 +386,14 @@ const initCommand = (context) => {
     },
 
     RenameColumn: function(header) {
-      if (context.dataset.mode !== "edit") { return; }  // labels are structure
-      const input = header.querySelector("input.head-name");
-      const newId = input.value.trim();
-      if (!newId || newId === header.id) {
-        input.value = header.id;
-        return;
-      }
-      const isDuplicate = lookup.AllColumns().some(
-        other => other !== header && other.id === newId
-      );
-      if (isDuplicate) {
-        window.alert(`A column labelled "${newId}" already exists.`);
-        input.value = header.id;
-        return;
-      }
-      header.id = newId;
-      component.Constraint().refreshAll();
+      if (!inEditMode()) { return; }
+      renameLabel({
+        input: header.querySelector("input.head-name"),
+        currentId: header.id,
+        otherIds: lookup.ColIds().filter(id => id !== header.id),
+        what: "column",
+        apply: (newId) => { header.id = newId; },
+      });
     },
 
     RemoveColumn: function(target) {
@@ -400,10 +404,7 @@ const initCommand = (context) => {
       Array.from(grid.body.rows).forEach(row => {
         const cell = row.cells[colIndex];
         if (cell) {
-          cell.querySelectorAll(".card").forEach(
-            card => component.Dock().adopt(card)
-          );
-          component.Constraint().remove({cell: cell});
+          evacuateCell(cell, component.Dock(), component.Constraint());
           cell.remove();
         }
       });
@@ -423,7 +424,7 @@ const initCommand = (context) => {
     },
 
     RenameAttribute: function(oldLabel, newLabel) {
-      if (context.dataset.mode !== "edit") { return; }  // labels are structure
+      if (!inEditMode()) { return; }
       newLabel = newLabel.trim();
       if (!newLabel || newLabel === oldLabel) { return; }
       if (context.attributes.includes(newLabel)) {
@@ -465,7 +466,7 @@ const initCommand = (context) => {
 
     ExportExcel: function() {
       let grid = component.Grid();
-      let tableJSON = [[null, ...lookup.AllColumns().map(th => th.id)]];
+      let tableJSON = [[null, ...context.columns]];
       Array.from(grid.body.rows).forEach(row => {
         const [rowHead, ...cells] = Array.from(row.cells);
         tableJSON.push([
@@ -491,21 +492,11 @@ const initCommand = (context) => {
   }
 
   // Autosave after every command
-  const save = () => {
-    try {
-      localStorage.setItem(
-        settings.STORAGE_KEY,
-        JSON.stringify(commands.ExportJSON()),
-      );
-    } catch (error) {
-      console.warn("gridly: autosave failed", error);
-    }
-  };
   const wrapped = {};
   Object.keys(commands).forEach(name => {
     wrapped[name] = (...args) => {
       const result = commands[name](...args);
-      save();
+      saveBoard(context);
       return result;
     };
   });
@@ -517,22 +508,12 @@ const initCommand = (context) => {
  * (e.g. card attribute values), which dispatch Update.text.
  */
 const initAutosave = (context) => {
-  const save = () => {
-    try {
-      localStorage.setItem(
-        settings.STORAGE_KEY,
-        JSON.stringify(exportBoardJSON(context)),
-      );
-    } catch (error) {
-      console.warn("gridly: autosave failed", error);
-    }
-  };
-  context.addEventListener("update-text", save);
+  context.addEventListener("update-text", () => saveBoard(context));
 };
 
 
 
 export {
-  initIs, initEffect, initComponent, initLookup, initCommand,
-  exportBoardJSON, importBoardJSON, initAutosave,
+  IS, EFFECT, initComponent, initLookup, initCommand,
+  exportBoardJSON, importBoardJSON, saveBoard, initAutosave,
 };

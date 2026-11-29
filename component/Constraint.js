@@ -58,16 +58,22 @@ class Constraint extends HTMLElement {
     <dl></dl>
     `;
   }
-  contains(query) { return this.query(query).length > 0 }
-  query(query) {
+  /**
+   * Single rule-matching implementation — query(), contains() and
+   * remove() all delegate, so their filters cannot drift.
+   */
+  matchRules(query) {
     let { card, cell } = query;
-    let result = Array.from(this.querySelectorAll("dd"))
+    return Array.from(this.querySelectorAll("dd"))
     .filter(cellRule => {
       if (card && (card !== cellRule.card)) return false;
       if (cell && (cell !== cellRule.cell)) return false;
       return true;
-    }).map(cellRule => [cellRule.card, cellRule.cell]);
-    return result;
+    });
+  }
+  contains(query) { return this.matchRules(query).length > 0 }
+  query(query) {
+    return this.matchRules(query).map(cellRule => [cellRule.card, cellRule.cell]);
   }
   add(query) {
     let { card, cell } = query;
@@ -81,14 +87,8 @@ class Constraint extends HTMLElement {
     cardRule.add(cell);
   }
   remove(query) {
-    let { card, cell } = query;
-    Array.from(this.querySelectorAll("dd"))
-    .forEach(cellRule => {
-      if (card && (card !== cellRule.card)) return false;
-      if (cell && (cell !== cellRule.cell)) return false;
-      cellRule.remove();
-    });
-    Array.from(this.querySelectorAll("dt"))
+    this.matchRules(query).forEach(cellRule => cellRule.remove());
+    this.querySelectorAll("dt")
     .forEach(cardRule => {
       if (cardRule.querySelectorAll("dd").length === 0) cardRule.remove();
     });
