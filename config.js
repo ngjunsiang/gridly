@@ -30,7 +30,7 @@ export const helpContents = Object.freeze({
       "Right-click a cell to block/unblock it for the selected card; switch to Edit to add or rename rows, columns, cards, and attributes.",
     ],
     CardSelected: [
-      "Click or drag onto any cell; orange (⇄) means that card will be replaced. Red cells are blocked.",
+      "Click or drag onto a cell: green + places the card, orange ⇄ replaces it. Red cells are blocked.",
       "Right-click a cell to block or unblock it for this card. Click the background or press Esc to deselect.",
     ],
   },

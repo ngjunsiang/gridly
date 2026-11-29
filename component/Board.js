@@ -96,46 +96,8 @@ class Board extends HTMLElement {
   }
   get activeCard() { return this.__activeCard; }
   set activeCard(card) {
-    let style = this.querySelector("style");
-    if (card) {
-      // Hover feedback only means something when a card is selected.
-      // Blue = placeable; orange = occupied, the card there will be
-      // replaced (moved to the dock); blocked cells never highlight.
-      style.innerHTML = `
-        .drop.cell:not(.block):hover {
-          outline: 2px solid var(--accent);
-          outline-offset: -2px;
-          background: var(--accent-soft);
-        }
-        .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover,
-        .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover board-card {
-          background: var(--replace-soft);
-        }
-        .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover {
-          outline: 2px dashed var(--replace);
-          outline-offset: -2px;
-        }
-        .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover board-card {
-          border-color: var(--replace);
-          box-shadow: 0 0 0 1px var(--replace);
-        }
-        .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover::after {
-          content: "⇄";
-          position: absolute;
-          top: 2px;
-          right: 2px;
-          font-size: 10px;
-          line-height: 1;
-          color: #fff;
-          background: var(--replace);
-          border-radius: 999px;
-          padding: 2px 5px;
-          font-weight: 700;
-        }
-      `;
-    } else {
-      style.innerHTML = "";
-    }
+    // Placement affordances (green + / orange ⇄) live in style.css,
+    // gated on board-app:has(.card.select) — no per-state injection.
     this.__activeCard = card;
   }
   get rows() {
