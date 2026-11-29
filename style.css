@@ -364,30 +364,60 @@ button.add-row:hover, button.add-column:hover { color: var(--ok); border-color: 
   outline-offset: -2px;
   transition: background .12s ease;
 }
-.cell.drag-over-valid { background: var(--ok-soft) !important; outline: 2px dashed var(--ok); }
-.cell.drag-over-invalid { background: var(--danger-soft) !important; outline: 2px dashed var(--danger); }
+
+/* ---- placement affordances -------------------------------------
+   One language for both click-hover and drag-hover, gated on a card
+   being selected via :has() (blue stays reserved for selection):
+   green dashed outline + tint + "+" pill = card placed here
+   orange dashed outline + tint + "⇄" pill = occupant replaced
+   blocked cells never highlight */
+board-app:has(.card.select) .drop.cell:not(.block):not(:has(board-card)):hover,
+.cell.drag-over-valid {
+  background: var(--ok-soft);
+  outline: 2px dashed var(--ok);
+  outline-offset: -2px;
+}
+board-app:has(.card.select) .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover,
 .cell.drag-over-replace {
   background: var(--replace-soft) !important;
   outline: 2px dashed var(--replace);
   outline-offset: -2px;
 }
+board-app:has(.card.select) .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover board-card,
 .cell.drag-over-replace board-card {
   border-color: var(--replace);
   box-shadow: 0 0 0 1px var(--replace);
   background: var(--replace-soft);
 }
-.cell.drag-over-replace::after {
-  content: "⇄";
+.cell.drag-over-valid::after,
+.cell.drag-over-replace::after,
+board-app:has(.card.select) .drop.cell:not(.block):not(:has(board-card)):hover::after,
+board-app:has(.card.select) .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover::after {
   position: absolute;
   top: 2px;
   right: 2px;
   font-size: 10px;
   line-height: 1;
   color: #fff;
-  background: var(--replace);
   border-radius: 999px;
   padding: 2px 5px;
   font-weight: 700;
+}
+.cell.drag-over-valid::after,
+board-app:has(.card.select) .drop.cell:not(.block):not(:has(board-card)):hover::after {
+  content: "+";
+  background: var(--ok);
+}
+.cell.drag-over-replace::after,
+board-app:has(.card.select) .drop.cell:not(.block):has(board-card):not(:has(board-card.select)):hover::after {
+  content: "⇄";
+  background: var(--replace);
+}
+
+/* drag-only feedback: blocked target */
+.cell.drag-over-invalid {
+  background: var(--danger-soft) !important;
+  outline: 2px dashed var(--danger);
 }
 .cell.block {
   background: repeating-linear-gradient(45deg,
