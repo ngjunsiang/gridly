@@ -53,6 +53,8 @@ const Click = Object.freeze({
   attributeAdd: makeEvent("click-attribute-add"),
   attributeRemove: makeEvent("click-attribute-remove"),
   clearBoard: makeEvent("click-clear-board"),
+  undo: makeEvent("click-undo"),
+  redo: makeEvent("click-redo"),
   importJSON: makeEvent("click-import-json"),
   exportJSON: makeEvent("click-export-json"),
   exportExcel: makeEvent("click-export-excel"),

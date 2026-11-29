@@ -70,6 +70,32 @@ class DropCell extends HTMLTableCellElement {
     let colHead = Array.from(tHead.querySelector("tr").cells)[this.cellIndex];
     return colHead;
   }
+  connectedCallback() {
+    // Keyboard + AT: cells are focusable, labelled, Enter places the
+    // selected card, ContextMenu key blocks, arrows move focus.
+    this.tabIndex = 0;
+    this.setAttribute("role", "gridcell");
+    this.onfocus = () => this.setAttribute("aria-label", `${this.rowId}, ${this.colId}`);
+    this.onkeydown = (event) => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        const next = this.parentRow.cells[this.cellIndex + (event.key === "ArrowRight" ? 1 : -1)];
+        if (next && next.tagName === "TD") { next.focus(); }
+      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const rows = Array.from(this.closest("table").querySelectorAll("tbody tr"));
+        const target = rows[rows.indexOf(this.parentRow) + (event.key === "ArrowDown" ? 1 : -1)];
+        const next = target?.cells[this.cellIndex];
+        if (next && next.tagName === "TD") { next.focus(); }
+      } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        this.dispatchEvent(Click.cell);
+      } else if (event.key === "ContextMenu") {
+        event.preventDefault();
+        this.dispatchEvent(Click.block);
+      }
+    };
+  }
   adopt(card) { this.appendChild(card); }
   json() { return {
     element: "cell",

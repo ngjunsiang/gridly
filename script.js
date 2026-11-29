@@ -7,8 +7,7 @@
  */
 
 import { initStateMachine } from "./state.js";
-import { importBoardJSON } from "./command.js";
-import { settings } from "./config.js";
+import { loadBoard, importBoardJSON } from "./board-state.js";
 
 import { Board } from "./component/Board.js";
 customElements.define('board-app', Board);
@@ -46,13 +45,7 @@ const demoData = {
 
 // Restore the saved board (localStorage), else load the demo seed
 function boot() {
-  let data = null;
-  try {
-    const raw = localStorage.getItem(settings.STORAGE_KEY);
-    if (raw) { data = JSON.parse(raw); }
-  } catch (error) {
-    console.warn("gridly: could not restore saved board", error);
-  }
+  const data = loadBoard();
   const hasContent = data && (
     (data.rows && data.rows.length > 0) ||
     (data.columns && data.columns.length > 0) ||

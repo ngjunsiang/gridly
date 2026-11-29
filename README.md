@@ -19,6 +19,11 @@ define everything.
   remove.
 - **User-defined card attributes** — define an attribute schema once per
   board (Attributes panel); every card gets those fields.
+- **Undo/redo** — ↶/↷ buttons or Ctrl+Z / Ctrl+Y (50-step history;
+  text-input undo is not hijacked).
+- **Keyboard support** — Tab into the grid, arrow keys to move between
+  cells, Enter/Space to place the selected card, ContextMenu key to
+  block. Cells expose aria-labels for screen readers.
 - **Contextual help bar** — tells you what the current mode/selection
   allows; transient hints flash when you try something that needs a
   selection first.
@@ -30,19 +35,31 @@ define everything.
 
 ## Run locally
 
-Any static file server works (ES modules require http://, not file://):
+```bash
+npm run serve        # no-store static server on http://127.0.0.1:8080
+```
+
+Any static file server works too (ES modules require http://, not file://).
+
+## Tests
 
 ```bash
-python3 -m http.server 8080
-# then open http://127.0.0.1:8080
+npm install                        # installs @playwright/test
+npx playwright install chromium    # once per machine
+npm test                           # runs tests/ against a local server
 ```
+
+The suite covers boot/seed, placement, drag rejection and swaps,
+affordances, modes, renames, constraints, persistence, undo/redo,
+dialogs, and keyboard navigation. CI runs it before every Pages
+deploy (`.github/workflows/deploy-pages.yml`) — broken builds don't
+ship. See DEVELOPMENT.md for dev workflows and service-worker gotchas.
 
 ## Deploy to GitHub Pages
 
 1. Push this repository to GitHub.
 2. Settings → Pages → Source: **GitHub Actions**.
-3. The included workflow (`.github/workflows/deploy-pages.yml`) deploys
-   on every push to `master`.
+3. The included workflow tests, then deploys on every push to `master`.
 
 All asset paths are relative, so the site works under
 `https://<user>.github.io/<repo>/` without configuration.

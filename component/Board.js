@@ -19,6 +19,8 @@ import { Constraint } from "./Constraint.js";
 customElements.define('board-constraints', Constraint);
 import { Card } from "./Card.js";
 customElements.define('board-card', Card);
+import { BoardDialog } from "./Dialog.js";
+customElements.define('board-dialog', BoardDialog);
 
 function normalize(elem) {
   // Strip whitespace text nodes
@@ -57,6 +59,15 @@ class Board extends HTMLElement {
     replaceEvent(
       this.querySelector("button.add-column"), "onclick",
       this.querySelector(".grid-actions"), Click.columnAdd,
+    );
+    // Undo/redo buttons
+    replaceEvent(
+      this.querySelector("button#undo-btn"), "onclick",
+      this, Click.undo,
+    );
+    replaceEvent(
+      this.querySelector("button#redo-btn"), "onclick",
+      this, Click.redo,
     );
     // Master Fields view toggle (persisted view preference)
     const fieldsToggle = this.querySelector("#fields-toggle");
@@ -126,6 +137,10 @@ class Board extends HTMLElement {
       <label class="fields-toggle" title="Show card attribute fields on all cards">
         <input type="checkbox" id="fields-toggle" /> Fields
       </label>
+      <div id="history-controls">
+        <button type="button" id="undo-btn" class="history-btn" title="Undo (Ctrl+Z)" disabled>↶</button>
+        <button type="button" id="redo-btn" class="history-btn" title="Redo (Ctrl+Y)" disabled>↷</button>
+      </div>
       <board-data></board-data>
     </header>
     <div id="workspace">
@@ -144,6 +159,7 @@ class Board extends HTMLElement {
         <board-schema></board-schema>
         <board-constraints></board-constraints>
       </aside>
+      <board-dialog></board-dialog>
       <div id="obj_new" style="height: 1px; width: 1px;"></div>
     </div>
     <board-help></board-help>
