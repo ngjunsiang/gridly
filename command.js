@@ -2,6 +2,7 @@
 "use strict";
 
 import { settings } from './config.js';
+import { saveBoard, historyFor, exportBoardJSON } from './board-state.js';
 
 /**
  * Standalone element checks — pure and context-free, so they are
@@ -37,6 +38,7 @@ const initComponent = (context) => {
     Constraint: () => context.querySelector('board-constraints'),
     Schema: () => context.querySelector('board-schema'),
     Help: () => context.querySelector("board-help"),
+    Dialog: () => context.querySelector("board-dialog"),
   })
 };
 
@@ -74,136 +76,6 @@ const initLookup = (component) => {
 };
 
 /**
- * Serialises the whole board (same shape as the JSON export).
- * Collections come from the Board getters — the canonical source.
- */
-const exportBoardJSON = (context) => {
-  const constraints = context.querySelector("board-constraints");
-  return {
-    attributes: [...(context.attributes ?? [])],
-    rows: context.rows,
-    columns: context.columns,
-    cards: context.cards.map(card => card.json()),
-    constraints: constraints ? constraints.json() : [],
-  };
-};
-
-/**
- * The single autosave implementation — used by the command wrapper
- * (after every command) and by the update-text listener (plain text
- * edits that bypass commands, e.g. card attribute values).
- */
-const saveBoard = (context) => {
-  try {
-    localStorage.setItem(
-      settings.STORAGE_KEY,
-      JSON.stringify(exportBoardJSON(context)),
-    );
-  } catch (error) {
-    console.warn("gridly: autosave failed", error);
-  }
-};
-
-/**
- * Rebuilds the board from JSON. Accepts the current export format and
- * the legacy PWOPScheduler shapes (rows/columns as {id} objects,
- * card fields as [{label, value}] arrays, constraints as
- * [cardJson, cellJson] pairs or {card, cell:{row, column}} objects).
- */
-const importBoardJSON = (context, json) => {
-  if (!json) { return; }
-  const board = context;
-  const component = initComponent(board);
-  const lookup = initLookup(component);
-
-  board.reset();
-
-  const cmd = initCommand(board);
-  const normId = (value) =>
-    (typeof value === "string") ? value :
-    (value && typeof value.id === "string") ? value.id : null;
-  const normFields = (fields) => {
-    if (Array.isArray(fields)) {
-      return Object.fromEntries(fields.map(f => [f.label, f.value]));
-    }
-    return (fields && typeof fields === "object") ? fields : {};
-  };
-
-  if (Array.isArray(json.attributes)) {
-    board.attributes = json.attributes.map(attr =>
-      (typeof attr === "string") ? attr : attr.label
-    ).filter(Boolean);
-    const schema = component.Schema();
-    if (schema) { schema.update(); }
-  } else {
-    // Legacy boards have no schema: derive one from the union of the
-    // cards' field labels (first-seen order) so values survive import
-    const derived = [];
-    (json.cards || []).forEach(entry => {
-      Object.keys(normFields(entry?.fields)).forEach(label => {
-        if (label && !derived.includes(label)) { derived.push(label); }
-      });
-    });
-    if (derived.length > 0) {
-      board.attributes = derived;
-      const schema = component.Schema();
-      if (schema) { schema.update(); }
-    }
-  }
-
-  (json.rows || []).map(normId).filter(Boolean)
-    .forEach(id => cmd.AddRow(id));
-  (json.columns || []).map(normId).filter(Boolean)
-    .forEach(id => cmd.AddColumn(id));
-
-  (json.cards || []).forEach(entry => {
-    if (!entry) { return; }
-    // legacy seed shape: {"card": "NY001"}
-    const id = normId(typeof entry === "string" ? entry : entry.id ?? entry.card);
-    if (!id) { return; }
-    cmd.AddCard(id);
-    const card = lookup.CardFromId(id);
-    if (!card) { return; }
-    const fields = normFields(entry.fields);
-    if (Object.keys(fields).length > 0) { card.fieldList.setValues(fields); }
-    const where = entry.in || {};
-    if (where.element === "cell" && where.row && where.column) {
-      const cell = lookup.CellFromRowCol(where.row, where.column);
-      if (cell) {
-        if (IS.Occupied(cell)) { cmd.EmptyCell(cell); }
-        cmd.MoveCard(card, cell);
-      }
-    }
-    // where.element === "dock": card is already in the dock
-  });
-
-  (json.constraints || []).forEach(constraint => {
-    let cardId, rowId, colId;
-    if (Array.isArray(constraint)) {
-      // legacy export shape: [cardJson, cellJson]
-      cardId = normId(constraint[0]);
-      rowId = normId(constraint[1]?.row);
-      colId = normId(constraint[1]?.column);
-    } else if (constraint.cell) {
-      cardId = normId(constraint.card);
-      rowId = normId(constraint.cell.row);
-      colId = normId(constraint.cell.column);
-    } else {
-      cardId = normId(constraint.card);
-      rowId = normId(constraint.row);
-      colId = normId(constraint.column);
-    }
-    if (cardId && rowId && colId) {
-      cmd.AddConstraint(cardId, rowId, colId);
-    }
-  });
-
-  // All label inputs were created after the last setMode call, so
-  // their readOnly state is stale — re-apply the current mode.
-  board.setMode(board.dataset.mode ?? "scheduling");
-};
-
-/**
  * Returns cards in `cell` to the dock and drops the cell's
  * constraints. The single implementation of "this cell is going
  * away / being handed back" — used by EmptyCell (swap), RemoveRow
@@ -225,6 +97,10 @@ const evacuateCell = (cell, dock, constraint) => {
 const initCommand = (context) => {
   const component = initComponent(context);
   const lookup = initLookup(component);
+  // Undo/redo history: commands capture before they mutate (the
+  // wrapper skips non-mutating commands and cancelled prompts).
+  // Per-context singleton — state.js undoes from the same stacks.
+  const history = historyFor(context);
 
   /**
    * Shared rename guard: labels are structure, editable only in
@@ -244,7 +120,7 @@ const initCommand = (context) => {
       return;
     }
     if (otherIds.includes(newId)) {
-      window.alert(`A ${what} labelled "${newId}" already exists.`);
+      component.Dialog().alert(`A ${what} labelled "${newId}" already exists.`);
       input.value = currentId;
       return;
     }
@@ -311,10 +187,9 @@ const initCommand = (context) => {
     },
 
     AddCard: function(newId) {
-      newId = newId ? newId : window.prompt("Enter label for new card", settings.PLACEHOLDER);
-      if (!newId) { return null; }  // prompt cancelled
+      if (!newId) { return null; }
       if (lookup.AllCards().some(card => card.id === newId)) {
-        window.alert(`A card labelled "${newId}" already exists.`);
+        component.Dialog().alert(`A card labelled "${newId}" already exists.`);
         return null;
       }
       component.Dock().insertCard(newId);
@@ -350,8 +225,9 @@ const initCommand = (context) => {
     },
 
     AddRow: function(newId) {
-      if (newId && lookup.RowIds().includes(newId)) {
-        window.alert(`A row labelled "${newId}" already exists.`);
+      if (!newId) { return null; }
+      if (lookup.RowIds().includes(newId)) {
+        component.Dialog().alert(`A row labelled "${newId}" already exists.`);
         return null;
       }
       return component.Grid().insertRow(-1, newId);
@@ -378,8 +254,9 @@ const initCommand = (context) => {
     },
 
     AddColumn: function(newId) {
-      if (newId && lookup.ColIds().includes(newId)) {
-        window.alert(`A column labelled "${newId}" already exists.`);
+      if (!newId) { return null; }
+      if (lookup.ColIds().includes(newId)) {
+        component.Dialog().alert(`A column labelled "${newId}" already exists.`);
         return null;
       }
       return component.Grid().insertColumn(-1, newId);
@@ -412,10 +289,7 @@ const initCommand = (context) => {
     },
 
     AddAttribute: function(newLabel) {
-      newLabel = newLabel
-        ? newLabel
-        : window.prompt("Enter name for new attribute", "Attribute");
-      if (!newLabel) { return null; }  // prompt cancelled
+      if (!newLabel) { return null; }
       const attributes = [...context.attributes, newLabel];
       context.attributes = attributes;
       lookup.AllCards().forEach(card => card.fieldList.setSchema(attributes));
@@ -428,7 +302,7 @@ const initCommand = (context) => {
       newLabel = newLabel.trim();
       if (!newLabel || newLabel === oldLabel) { return; }
       if (context.attributes.includes(newLabel)) {
-        window.alert(`An attribute named "${newLabel}" already exists.`);
+        component.Dialog().alert(`An attribute named "${newLabel}" already exists.`);
         component.Schema().update();  // revert input
         return;
       }
@@ -491,12 +365,20 @@ const initCommand = (context) => {
     },
   }
 
-  // Autosave after every command
+  // History capture + autosave after every command. Selection and
+  // help updates are not board mutations and skip history; commands
+  // that return null were cancelled (prompt declined / duplicate
+  // guard) and discard their capture.
+  const UNDO_EXEMPT = new Set(["SelectCard", "UpdateHelp"]);
   const wrapped = {};
   Object.keys(commands).forEach(name => {
     wrapped[name] = (...args) => {
+      const tracked = !UNDO_EXEMPT.has(name);
+      if (tracked) { history.capture(); }
       const result = commands[name](...args);
+      if (tracked && result === null) { history.discardCapture(); }
       saveBoard(context);
+      context.dispatchEvent(new Event("history-changed"));
       return result;
     };
   });
@@ -514,6 +396,5 @@ const initAutosave = (context) => {
 
 
 export {
-  IS, EFFECT, initComponent, initLookup, initCommand,
-  exportBoardJSON, importBoardJSON, saveBoard, initAutosave,
+  IS, EFFECT, initComponent, initLookup, initCommand, initAutosave,
 };

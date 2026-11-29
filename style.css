@@ -138,6 +138,18 @@ board-app[data-mode="scheduling"] .mode-label[data-mode="scheduling"] {
 .fields-toggle:hover { color: var(--ink); }
 .fields-toggle input { accent-color: var(--accent); margin: 0; }
 
+/* history buttons */
+#history-controls { display: inline-flex; gap: 4px; }
+.history-btn {
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  padding: 4px 8px;
+  color: var(--muted);
+}
+.history-btn:hover:not(:disabled) { color: var(--ink); background: #eef1f4; }
+.history-btn:disabled { opacity: .35; cursor: default; }
+
 /* io buttons */
 #import-export {
   display: flex;
@@ -502,6 +514,35 @@ input.head-name[readonly]:hover,
 board-schema input.attr-name[readonly]:hover {
   border-color: transparent;
   background: transparent;
+}
+
+/* ---------- dialog ---------- */
+board-dialog .dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, .35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+board-dialog .dialog-backdrop.hidden { display: none; }
+board-dialog .dialog-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 280px;
+  max-width: 90vw;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+}
+board-dialog .dialog-title { margin: 0 0 6px; }
+board-dialog .dialog-message { margin: 0 0 10px; color: var(--ink); }
+board-dialog .dialog-input { width: 100%; margin-bottom: 12px; }
+board-dialog .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* ---------- misc ---------- */

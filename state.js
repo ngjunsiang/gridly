@@ -3,12 +3,12 @@
 
 import { Click, Update } from "./event.js";
 
-import { helpContents } from './config.js';
+import { settings, helpContents } from './config.js';
 
 import {
-  IS, initComponent, initLookup, initCommand,
-  exportBoardJSON, importBoardJSON, initAutosave,
+  IS, initComponent, initLookup, initCommand, initAutosave,
 } from './command.js';
+import { historyFor, importBoardJSON } from './board-state.js';
 
 // Assert that callback returns true when called with elem
 function assert(callback, elem) {
@@ -93,9 +93,13 @@ function State(stateName) {
 
   this.handleEvent = (event) => {
     if (this.eventMap.has(event.type)) {
-      // event handler must return nextState
       let eventHandler = this.eventMap.get(event.type)
       let nextState = eventHandler(event);
+
+      // Async handlers (e.g. collecting dialog input) return a
+      // Promise and transition themselves when they finish; the FSM
+      // simply stays put.
+      if (!(nextState instanceof State)) { nextState = this; }
 
       logEvent(this, event, nextState);
 
@@ -160,6 +164,14 @@ export const initStateMachine = (context) => {
   const component = initComponent(context);
   const lookup = initLookup(component, context);
   const cmd = initCommand(context);
+  const history = historyFor(context);
+
+  const updateHistoryButtons = () => {
+    const undoBtn = context.querySelector("button#undo-btn");
+    const redoBtn = context.querySelector("button#redo-btn");
+    if (undoBtn) { undoBtn.disabled = !history.canUndo(); }
+    if (redoBtn) { redoBtn.disabled = !history.canRedo(); }
+  };
 
   /**
    * The single help-bar writer: shows the standard help for the
@@ -273,7 +285,13 @@ export const initStateMachine = (context) => {
 
     // --- Structure editing ------------------------------------------------
     state.setEventHandler(Click.rowAdd,
-      (event) => { cmd.AddRow(); return state; },
+      async (event) => {
+        const label = await component.Dialog().prompt({
+          title: "Add a row", message: "Row label", value: settings.PLACEHOLDER,
+        });
+        if (label) { cmd.AddRow(label); }
+        return state;
+      },
     );
     state.setEventHandler(Click.rowRemove,
       (event) => {
@@ -283,7 +301,13 @@ export const initStateMachine = (context) => {
       },
     );
     state.setEventHandler(Click.columnAdd,
-      (event) => { cmd.AddColumn(); return state; },
+      async (event) => {
+        const label = await component.Dialog().prompt({
+          title: "Add a column", message: "Column label", value: settings.PLACEHOLDER,
+        });
+        if (label) { cmd.AddColumn(label); }
+        return state;
+      },
     );
     state.setEventHandler(Click.columnRemove,
       (event) => {
@@ -293,7 +317,13 @@ export const initStateMachine = (context) => {
       },
     );
     state.setEventHandler(Click.cardAdd,
-      (event) => { cmd.AddCard(); return state; },
+      async (event) => {
+        const label = await component.Dialog().prompt({
+          title: "Add a card", message: "Card label", value: settings.PLACEHOLDER,
+        });
+        if (label) { cmd.AddCard(label); }
+        return state;
+      },
     );
     state.setEventHandler(Click.cardRemove,
       (event) => {
@@ -304,7 +334,13 @@ export const initStateMachine = (context) => {
       },
     );
     state.setEventHandler(Click.attributeAdd,
-      (event) => { cmd.AddAttribute(); return state; },
+      async (event) => {
+        const label = await component.Dialog().prompt({
+          title: "Add an attribute", message: "Attribute name", value: "Attribute",
+        });
+        if (label) { cmd.AddAttribute(label); }
+        return state;
+      },
     );
     state.setEventHandler(Click.attributeRemove,
       (event) => {
@@ -347,7 +383,7 @@ export const initStateMachine = (context) => {
           try {
             json = JSON.parse(text);
           } catch (error) {
-            alert(`Could not parse JSON file: ${error.message}`);
+            component.Dialog().alert(`Could not parse JSON file: ${error.message}`);
             return;
           }
           importBoardJSON(context, json);
@@ -392,7 +428,32 @@ export const initStateMachine = (context) => {
     if (event.key === "Escape" && lookup.ActiveCard()) {
       context.dispatchEvent(Click.bg);
     }
+    // Undo/redo shortcuts — but never hijack text-input undo
+    const inText = event.target.closest?.("input, textarea");
+    if (inText) { return; }
+    const isUndo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey;
+    const isRedo = (event.ctrlKey || event.metaKey) &&
+      (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey));
+    if (isUndo || isRedo) {
+      event.preventDefault();
+      context.dispatchEvent(isUndo ? Click.undo : Click.redo);
+    }
   });
+
+  // Undo/redo
+  context.addEventListener(Click.undo.type, () => {
+    if (history.undo()) { flashHint("Undone."); }
+    updateHistoryButtons();
+  });
+  context.addEventListener(Click.redo.type, () => {
+    if (history.redo()) { flashHint("Redone."); }
+    updateHistoryButtons();
+  });
+
+  // Keep history buttons in sync after every captured command and
+  // after imports/resets
+  context.addEventListener("history-changed", updateHistoryButtons);
+  context.addEventListener("board-reset", updateHistoryButtons);
 
   // Board resets (import / clear) rebuild the help element;
   // re-sync it with the current state's help contents.
