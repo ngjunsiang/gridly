@@ -1,7 +1,7 @@
 /* gridly service worker — app shell precache + runtime caching.
  * Bump VERSION (or change SHELL contents) to invalidate caches. */
 
-const VERSION = "gridly-v12";
+const VERSION = "gridly-v13";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 

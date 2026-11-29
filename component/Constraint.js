@@ -81,14 +81,9 @@ class Constraint extends HTMLElement {
     cardRule.add(cell);
   }
   remove(query) {
-    let { card, cell } = query;
-    Array.from(this.querySelectorAll("dd"))
-    .forEach(cellRule => {
-      if (card && (card !== cellRule.card)) return false;
-      if (cell && (cell !== cellRule.cell)) return false;
-      cellRule.remove();
-    });
-    Array.from(this.querySelectorAll("dt"))
+    // Same matching as query() — one filter implementation, two uses
+    this.query(query).forEach(([, cellRule]) => cellRule.remove());
+    this.querySelectorAll("dt")
     .forEach(cardRule => {
       if (cardRule.querySelectorAll("dd").length === 0) cardRule.remove();
     });

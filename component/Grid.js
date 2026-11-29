@@ -80,73 +80,53 @@ class DropCell extends HTMLTableCellElement {
 customElements.define('drop-cell', DropCell, { extends: 'td' });
 
 /**
- * A custom TH element at the start of each row.
- * The id (row label) is edited via the embedded input.
+ * Shared implementation for row and column headers: a rename input,
+ * a remove button, and id sync. Only the CSS hooks, the button title
+ * and the dispatched remove event differ — a single builder produces
+ * both custom elements so the behaviour cannot drift.
  */
-class RowHeader extends HTMLTableCellElement {
-  constructor() {
-    super();
-    this.classList.add("mark", "dark", "row-head");
-    this.innerHTML = `
-      <span class="head-wrap">
-        <input is="editable-text" class="head-name" title="Rename row" />
-        <button class="remove-row edit-mode" title="Remove this row"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5h11M5.5 4.5v-2h5v2M4 4.5l.7 9h6.6l.7-9M6.5 7v4.5M9.5 7v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
-      </span>
-    `;
-    const input = this.querySelector("input.head-name");
-    input.value = this.getAttribute("id") ?? "";
-    input.addEventListener("change", () => this.dispatchEvent(Update.label));
-    // Removal is wired to the button only, so clicking the name
-    // input does not remove the row.
-    replaceEvent(
-      this.querySelector("button.remove-row"), "onclick",
-      this, Click.rowRemove,
-    );
-  }
-  get id() { return this.getAttribute('id'); }
-  set id(newId) {
-    this.setAttribute('id', newId);
-    const input = this.querySelector("input.head-name");
-    if (input) { input.value = newId; }
-  }
-  json() { return this.id; }
-}
-customElements.define('row-header', RowHeader, {extends: 'th'});
-
-/**
- * A custom TH element at the top of each column.
- * The id (column label) is edited via the embedded input.
- */
-class ColumnHeader extends HTMLTableCellElement {
-  constructor(newId=null) {
-    super();
-    this.classList.add("mark", "dark", "column-head");
-    this.innerHTML = `
-      <span class="head-wrap">
-        <input is="editable-text" class="head-name" title="Rename column" />
-        <button class="remove-column edit-mode" title="Remove this column"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5h11M5.5 4.5v-2h5v2M4 4.5l.7 9h6.6l.7-9M6.5 7v4.5M9.5 7v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
-      </span>
-    `;
-    if (newId) { this.id = newId; }
-    const input = this.querySelector("input.head-name");
-    if (!input.value) { input.value = this.getAttribute("id") ?? ""; }
-    input.addEventListener("change", () => this.dispatchEvent(Update.label));
-    // Removal is wired to the button only, so clicking the name
-    // input does not remove the column.
-    replaceEvent(
-      this.querySelector("button.remove-column"), "onclick",
-      this, Click.columnRemove,
-    );
-  }
-  get id() { return this.getAttribute('id'); }
-  set id(newId) {
-    this.setAttribute('id', newId);
-    const input = this.querySelector("input.head-name");
-    if (input) { input.value = newId; }
-  }
-  json() { return this.id; }
-}
-customElements.define('column-header', ColumnHeader, {extends: 'th'});
+const makeHeaderClass = (spec) => {
+  return class extends HTMLTableCellElement {
+    constructor(newId = null) {
+      super();
+      this.classList.add("mark", "dark", spec.className);
+      this.innerHTML = `
+        <span class="head-wrap">
+          <input is="editable-text" class="head-name" title="${spec.renameTitle}" />
+          <button class="${spec.buttonClass} edit-mode" title="${spec.buttonTitle}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5h11M5.5 4.5v-2h5v2M4 4.5l.7 9h6.6l.7-9M6.5 7v4.5M9.5 7v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+        </span>
+      `;
+      if (newId) { this.id = newId; }
+      const input = this.querySelector("input.head-name");
+      if (!input.value) { input.value = this.getAttribute("id") ?? ""; }
+      input.addEventListener("change", () => this.dispatchEvent(Update.label));
+      // Removal is wired to the button only, so clicking the name
+      // input does not remove the header.
+      replaceEvent(this.querySelector("button"), "onclick", this, spec.removeEvent);
+    }
+    get id() { return this.getAttribute('id'); }
+    set id(newId) {
+      this.setAttribute('id', newId);
+      const input = this.querySelector("input.head-name");
+      if (input) { input.value = newId; }
+    }
+    json() { return this.id; }
+  };
+};
+customElements.define('row-header', makeHeaderClass({
+  className: "row-head",
+  renameTitle: "Rename row",
+  buttonClass: "remove-row",
+  buttonTitle: "Remove this row",
+  removeEvent: Click.rowRemove,
+}), {extends: 'th'});
+customElements.define('column-header', makeHeaderClass({
+  className: "column-head",
+  renameTitle: "Rename column",
+  buttonClass: "remove-column",
+  buttonTitle: "Remove this column",
+  removeEvent: Click.columnRemove,
+}), {extends: 'th'});
 
 class Row extends HTMLTableRowElement {
   constructor(rowId) {
