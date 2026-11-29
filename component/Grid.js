@@ -173,7 +173,10 @@ class Grid extends HTMLTableElement {
   insertColumn(index = -1, newId) {
     newId = newId ? newId : window.prompt("Enter label for new column", settings.PLACEHOLDER);
     if (!newId) { return null; }  // prompt cancelled
-    let th = new ColumnHeader(newId);
+    // createElement (not `new`) — the header class is produced by
+    // makeHeaderClass() and registered as the column-header tag
+    let th = document.createElement("th", { is: "column-header" });
+    th.id = newId;  // setter syncs the rename input
     // append header into header row
     this.headerRow.insertBefore(th, null);
     // add cells for each row
